@@ -1,0 +1,73 @@
+package com.mshiraz.contacts_backend.exception;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.ErrorResponseException;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+	private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+	@ExceptionHandler(MethodArgumentNotValidException.class)
+	public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex,
+			HttpServletRequest request) {
+		Map<String, String> fieldErrors = new LinkedHashMap<>();
+		ex.getBindingResult().getFieldErrors()
+				.forEach(error -> fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage()));
+
+		log.warn("Validation failed on {}: {}", request.getRequestURI(), fieldErrors);
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		return ResponseEntity.status(status).body(ApiError.withFieldErrors(
+				status.value(), status.getReasonPhrase(), "Validation failed", request.getRequestURI(), fieldErrors));
+	}
+
+	@ExceptionHandler(HttpMessageNotReadableException.class)
+	public ResponseEntity<ApiError> handleUnreadableBody(HttpMessageNotReadableException ex,
+			HttpServletRequest request) {
+		log.warn("Unreadable request body on {}: {}", request.getRequestURI(), ex.getMessage());
+		return build(HttpStatus.BAD_REQUEST, "Malformed or missing request body", request);
+	}
+
+	@ExceptionHandler(ResourceNotFoundException.class)
+	public ResponseEntity<ApiError> handleNotFound(ResourceNotFoundException ex, HttpServletRequest request) {
+		log.warn("Resource not found on {}: {}", request.getRequestURI(), ex.getMessage());
+		return build(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+	}
+
+	/** Covers Spring's own web errors: unknown URL (404), wrong HTTP method (405), unsupported media type (415)... */
+	@ExceptionHandler({ ErrorResponseException.class, ServletException.class })
+	public ResponseEntity<ApiError> handleSpringWebError(Exception ex, HttpServletRequest request) {
+		HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
+		String message = "Request could not be processed";
+		if (ex instanceof org.springframework.web.ErrorResponse errorResponse) {
+			status = HttpStatus.valueOf(errorResponse.getStatusCode().value());
+			message = errorResponse.getBody().getDetail();
+		}
+		log.warn("{} on {}", status, request.getRequestURI());
+		return build(status, message, request);
+	}
+
+	@ExceptionHandler(Exception.class)
+	public ResponseEntity<ApiError> handleUnexpected(Exception ex, HttpServletRequest request) {
+		log.error("Unexpected error on {}", request.getRequestURI(), ex);
+		return build(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Please try again later.", request);
+	}
+
+	private ResponseEntity<ApiError> build(HttpStatus status, String message, HttpServletRequest request) {
+		return ResponseEntity.status(status).body(
+				ApiError.of(status.value(), status.getReasonPhrase(), message, request.getRequestURI()));
+	}
+}
