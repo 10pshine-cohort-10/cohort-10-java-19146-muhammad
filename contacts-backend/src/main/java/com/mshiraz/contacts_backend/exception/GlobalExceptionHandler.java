@@ -17,6 +17,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.ErrorResponseException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -41,6 +42,14 @@ public class GlobalExceptionHandler {
 			HttpServletRequest request) {
 		log.warn("Unreadable request body on {}: {}", request.getRequestURI(), ex.getMessage());
 		return build(HttpStatus.BAD_REQUEST, "Malformed or missing request body", request);
+	}
+
+	/** For example /api/contacts/abc, where the id has to be a number. */
+	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
+	public ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
+			HttpServletRequest request) {
+		log.warn("Invalid value for '{}' on {}", ex.getName(), request.getRequestURI());
+		return build(HttpStatus.BAD_REQUEST, "Invalid value for '" + ex.getName() + "'", request);
 	}
 
 	@ExceptionHandler(ResourceNotFoundException.class)
