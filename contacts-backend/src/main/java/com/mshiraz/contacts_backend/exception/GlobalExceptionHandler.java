@@ -11,6 +11,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -47,13 +49,23 @@ public class GlobalExceptionHandler {
 		return build(HttpStatus.NOT_FOUND, ex.getMessage(), request);
 	}
 
-	/** Covers Spring's own web errors: unknown URL (404), wrong HTTP method (405), unsupported media type (415)... */
 	@ExceptionHandler(DuplicateResourceException.class)
 	public ResponseEntity<ApiError> handleDuplicate(DuplicateResourceException ex, HttpServletRequest request) {
 		log.warn("Duplicate resource on {}: {}", request.getRequestURI(), ex.getMessage());
 		return build(HttpStatus.CONFLICT, ex.getMessage(), request);
 	}
 
+	/** Wrong login details, or a protected endpoint called without a valid token. */
+	@ExceptionHandler(AuthenticationException.class)
+	public ResponseEntity<ApiError> handleAuthentication(AuthenticationException ex, HttpServletRequest request) {
+		log.warn("Unauthorized on {}: {}", request.getRequestURI(), ex.getMessage());
+		String message = ex instanceof BadCredentialsException
+				? ex.getMessage()
+				: "You need to log in to access this resource";
+		return build(HttpStatus.UNAUTHORIZED, message, request);
+	}
+
+	/** Covers Spring's own web errors: unknown URL (404), wrong HTTP method (405), unsupported media type (415)... */
 	@ExceptionHandler({ ErrorResponseException.class, ServletException.class })
 	public ResponseEntity<ApiError> handleSpringWebError(Exception ex, HttpServletRequest request) {
 		HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;

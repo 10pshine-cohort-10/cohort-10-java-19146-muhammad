@@ -31,10 +31,11 @@ class AuthControllerTest {
 				{"firstName":"Ada","lastName":"Lovelace","email":"ada@example.com","password":"password123"}
 				"""))
 				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.id").exists())
-				.andExpect(jsonPath("$.email").value("ada@example.com"))
-				.andExpect(jsonPath("$.password").doesNotExist())
-				.andExpect(jsonPath("$.passwordHash").doesNotExist());
+				.andExpect(jsonPath("$.token").isNotEmpty())
+				.andExpect(jsonPath("$.user.id").exists())
+				.andExpect(jsonPath("$.user.email").value("ada@example.com"))
+				.andExpect(jsonPath("$.user.password").doesNotExist())
+				.andExpect(jsonPath("$.user.passwordHash").doesNotExist());
 	}
 
 	@Test
@@ -43,7 +44,7 @@ class AuthControllerTest {
 				{"firstName":"Ada","lastName":"Lovelace","phone":"+923001112222","password":"password123"}
 				"""))
 				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.phone").value("+923001112222"));
+				.andExpect(jsonPath("$.user.phone").value("+923001112222"));
 	}
 
 	@Test

@@ -1,5 +1,6 @@
 package com.mshiraz.contacts_backend.exception;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -19,7 +20,7 @@ class GlobalExceptionHandlerTest {
 
 	@Test
 	void unknownUrlReturnsCleanNotFoundJson() throws Exception {
-		mockMvc.perform(get("/api/does-not-exist"))
+		mockMvc.perform(get("/api/does-not-exist").with(user("someone")))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.status").value(404))
 				.andExpect(jsonPath("$.path").value("/api/does-not-exist"));
