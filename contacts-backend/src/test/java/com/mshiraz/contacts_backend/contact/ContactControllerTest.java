@@ -99,6 +99,38 @@ class ContactControllerTest {
 	}
 
 	@Test
+	void listReturnsPageWithMetadata() throws Exception {
+		call(get("/api/contacts"), ownerToken)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(1))
+				.andExpect(jsonPath("$.content[0].emails.length()").value(2))
+				.andExpect(jsonPath("$.page.number").value(0))
+				.andExpect(jsonPath("$.page.size").value(20))
+				.andExpect(jsonPath("$.page.totalElements").value(1));
+		call(get("/api/contacts"), strangerToken)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content").isEmpty());
+	}
+
+	@Test
+	void listFiltersBySearch() throws Exception {
+		call(get("/api/contacts").param("search", " hopp "), ownerToken)
+				.andExpect(jsonPath("$.content[0].id").value(contactId));
+		call(get("/api/contacts").param("search", "nobody"), ownerToken)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content").isEmpty());
+	}
+
+	@Test
+	void listRejectsBadPaging() throws Exception {
+		call(get("/api/contacts").param("page", "-1").param("size", "101"), ownerToken)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors.page").value("Page must be 0 or more"))
+				.andExpect(jsonPath("$.fieldErrors.size").value("Size must be at most 100"));
+		call(get("/api/contacts").param("page", "abc"), ownerToken).andExpect(status().isBadRequest());
+	}
+
+	@Test
 	void updateIsPersisted() throws Exception {
 		call(put("/api/contacts/{id}", contactId).content(UPDATED_BODY), ownerToken).andExpect(status().isOk());
 

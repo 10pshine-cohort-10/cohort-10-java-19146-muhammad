@@ -1,5 +1,6 @@
 package com.mshiraz.contacts_backend.contact;
 
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -9,10 +10,14 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 
 @RestController
 @RequestMapping("/api/contacts")
@@ -22,6 +27,20 @@ public class ContactController {
 
 	public ContactController(ContactService contactService) {
 		this.contactService = contactService;
+	}
+
+	/** Pages start at 0. PagedModel keeps the JSON stable, plain Page is not meant to be serialized. */
+	@GetMapping
+	public PagedModel<ContactResponse> list(@AuthenticationPrincipal Long userId,
+			@RequestParam(defaultValue = "")
+			@Size(max = 101, message = "Search must be at most 101 characters") String search,
+			@RequestParam(defaultValue = "0")
+			@Min(value = 0, message = "Page must be 0 or more")
+			@Max(value = 1_000_000, message = "Page is too large") int page,
+			@RequestParam(defaultValue = "20")
+			@Min(value = 1, message = "Size must be at least 1")
+			@Max(value = 100, message = "Size must be at most 100") int size) {
+		return new PagedModel<>(contactService.search(userId, search, page, size));
 	}
 
 	@GetMapping("/{id}")

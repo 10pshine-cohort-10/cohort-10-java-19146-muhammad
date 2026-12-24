@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.hibernate.annotations.BatchSize;
+
 import com.mshiraz.contacts_backend.user.User;
 
 import jakarta.persistence.CascadeType;
@@ -41,10 +43,12 @@ public class Contact {
 
 	@OneToMany(mappedBy = "contact", cascade = CascadeType.ALL, orphanRemoval = true)
 	@OrderBy("id")
+	@BatchSize(size = 100) // loads the emails of a whole page in one query instead of one per contact
 	private List<ContactEmail> emails = new ArrayList<>();
 
 	@OneToMany(mappedBy = "contact", cascade = CascadeType.ALL, orphanRemoval = true)
 	@OrderBy("id")
+	@BatchSize(size = 100)
 	private List<ContactPhone> phones = new ArrayList<>();
 
 	@Column(name = "created_at", nullable = false, updatable = false)

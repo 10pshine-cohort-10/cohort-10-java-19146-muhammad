@@ -17,6 +17,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.ErrorResponseException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
@@ -31,10 +32,19 @@ public class GlobalExceptionHandler {
 		ex.getBindingResult().getFieldErrors()
 				.forEach(error -> fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage()));
 
-		log.warn("Validation failed on {}: {}", request.getRequestURI(), fieldErrors);
-		HttpStatus status = HttpStatus.BAD_REQUEST;
-		return ResponseEntity.status(status).body(ApiError.withFieldErrors(
-				status.value(), status.getReasonPhrase(), "Validation failed", request.getRequestURI(), fieldErrors));
+		return buildValidationError(fieldErrors, request);
+	}
+
+	/** Same thing for query params, for example /api/contacts?size=0. */
+	@ExceptionHandler(HandlerMethodValidationException.class)
+	public ResponseEntity<ApiError> handleParamValidation(HandlerMethodValidationException ex,
+			HttpServletRequest request) {
+		Map<String, String> fieldErrors = new LinkedHashMap<>();
+		ex.getParameterValidationResults().forEach(result -> fieldErrors.putIfAbsent(
+				result.getMethodParameter().getParameterName(),
+				result.getResolvableErrors().getFirst().getDefaultMessage()));
+
+		return buildValidationError(fieldErrors, request);
 	}
 
 	@ExceptionHandler(HttpMessageNotReadableException.class)
@@ -50,6 +60,12 @@ public class GlobalExceptionHandler {
 			HttpServletRequest request) {
 		log.warn("Invalid value for '{}' on {}", ex.getName(), request.getRequestURI());
 		return build(HttpStatus.BAD_REQUEST, "Invalid value for '" + ex.getName() + "'", request);
+	}
+
+	@ExceptionHandler(BadRequestException.class)
+	public ResponseEntity<ApiError> handleBadRequest(BadRequestException ex, HttpServletRequest request) {
+		log.warn("Bad request on {}: {}", request.getRequestURI(), ex.getMessage());
+		return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
 	}
 
 	@ExceptionHandler(ResourceNotFoundException.class)
@@ -91,6 +107,14 @@ public class GlobalExceptionHandler {
 	public ResponseEntity<ApiError> handleUnexpected(Exception ex, HttpServletRequest request) {
 		log.error("Unexpected error on {}", request.getRequestURI(), ex);
 		return build(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Please try again later.", request);
+	}
+
+	private ResponseEntity<ApiError> buildValidationError(Map<String, String> fieldErrors,
+			HttpServletRequest request) {
+		log.warn("Validation failed on {}: {}", request.getRequestURI(), fieldErrors);
+		HttpStatus status = HttpStatus.BAD_REQUEST;
+		return ResponseEntity.status(status).body(ApiError.withFieldErrors(
+				status.value(), status.getReasonPhrase(), "Validation failed", request.getRequestURI(), fieldErrors));
 	}
 
 	private ResponseEntity<ApiError> build(HttpStatus status, String message, HttpServletRequest request) {

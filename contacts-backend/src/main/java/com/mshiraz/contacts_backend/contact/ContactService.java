@@ -2,6 +2,8 @@ package com.mshiraz.contacts_backend.contact;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +21,12 @@ public class ContactService {
 	public ContactService(ContactRepository contactRepository, UserRepository userRepository) {
 		this.contactRepository = contactRepository;
 		this.userRepository = userRepository;
+	}
+
+	@Transactional(readOnly = true)
+	public Page<ContactResponse> search(Long userId, String search, int page, int size) {
+		return contactRepository.search(userId, search.trim(), PageRequest.of(page, size))
+				.map(ContactResponse::from);
 	}
 
 	@Transactional(readOnly = true)
