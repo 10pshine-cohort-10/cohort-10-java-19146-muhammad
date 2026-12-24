@@ -1,0 +1,105 @@
+package com.mshiraz.contacts_backend.auth;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Goes through the real filter chain: register, log in, then call a protected endpoint. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class AuthFlowTest {
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@Autowired
+	private AuthService authService;
+
+	@BeforeEach
+	void registerUser() {
+		authService.register(new RegisterRequest("Ada", "Lovelace", "ada@example.com", null, "password123"));
+	}
+
+	private ResultActions login(String body) throws Exception {
+		return mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body));
+	}
+
+	@Test
+	void loginReturnsTokenAndUser() throws Exception {
+		login("""
+				{"email":"ada@example.com","password":"password123"}
+				""")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.token").isNotEmpty())
+				.andExpect(jsonPath("$.user.firstName").value("Ada"));
+	}
+
+	@Test
+	void wrongPasswordAndUnknownUserGetTheSameError() throws Exception {
+		login("""
+				{"email":"ada@example.com","password":"wrong-password"}
+				""")
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.message").value("Invalid credentials"));
+		login("""
+				{"email":"nobody@example.com","password":"password123"}
+				""")
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.message").value("Invalid credentials"));
+	}
+
+	@Test
+	void loginWithoutIdentifierIsRejected() throws Exception {
+		login("""
+				{"password":"password123"}
+				""")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors.exactlyOneIdentifier").exists());
+	}
+
+	@Test
+	void validTokenOpensProtectedEndpoint() throws Exception {
+		String token = authService.login(new LoginRequest("ada@example.com", null, "password123")).token();
+
+		mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.email").value("ada@example.com"))
+				.andExpect(jsonPath("$.passwordHash").doesNotExist());
+	}
+
+	@Test
+	void missingOrInvalidTokenReturnsCleanUnauthorizedJson() throws Exception {
+		mockMvc.perform(get("/api/users/me"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.status").value(401))
+				.andExpect(jsonPath("$.path").value("/api/users/me"));
+		mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer nope"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void corsOnlyAllowsTheFrontend() throws Exception {
+		mockMvc.perform(options("/api/users/me").header("Origin", "http://localhost:5173")
+				.header("Access-Control-Request-Method", "GET")
+				.header("Access-Control-Request-Headers", "Authorization"))
+				.andExpect(status().isOk())
+				.andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+		mockMvc.perform(options("/api/users/me").header("Origin", "http://evil.example")
+				.header("Access-Control-Request-Method", "GET"))
+				.andExpect(status().isForbidden());
+	}
+}

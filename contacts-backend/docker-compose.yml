@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:18
+    container_name: contacts-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-contacts}
+      POSTGRES_USER: ${DB_USERNAME:-contacts}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+
+volumes:
+  postgres-data:
