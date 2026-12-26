@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react'
-import { api, clearToken, getToken, onUnauthorized, saveToken } from '../api/client'
+import { useEffect, useRef, useState } from 'react'
+import { api, clearToken, getToken, onTokenChangedElsewhere, onUnauthorized, saveToken } from '../api/client'
 import Button from '../components/Button'
 import { AuthContext } from './useAuth'
 
 export default function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   // with a saved token we first have to ask the backend who it belongs to
-  const [restoring, setRestoring] = useState(() => getToken() !== null)
+  const [tokenToRestore, setTokenToRestore] = useState(getToken)
   const [restoreError, setRestoreError] = useState(null)
+  // goes up with every login, register and logout, so a slow old answer can be ignored
+  const attempt = useRef(0)
 
   const logout = () => {
+    attempt.current++
     clearToken()
     setUser(null)
   }
@@ -22,8 +25,20 @@ export default function AuthProvider({ children }) {
     return () => onUnauthorized(null)
   }, [])
 
+  // keep this tab on the same account as the others
+  useEffect(
+    () =>
+      onTokenChangedElsewhere(() => {
+        attempt.current++
+        setUser(null)
+        setRestoreError(null)
+        setTokenToRestore(getToken())
+      }),
+    [],
+  )
+
   useEffect(() => {
-    if (!restoring) return
+    if (!tokenToRestore) return
     let ignore = false
 
     api('/api/users/me')
@@ -31,37 +46,35 @@ export default function AuthProvider({ children }) {
         if (!ignore) setUser(profile)
       })
       .catch((error) => {
-        if (ignore || error.status === 401) return
-        // the account is gone but the token is still valid
-        if (error.status === 404) clearToken()
-        else setRestoreError(error.message)
+        // a 401 is already handled by onUnauthorized
+        if (!ignore && error.status !== 401) setRestoreError(error.message)
       })
       .finally(() => {
-        if (!ignore) setRestoring(false)
+        if (!ignore) setTokenToRestore(null)
       })
 
     return () => {
       ignore = true
     }
-  }, [restoring])
+  }, [tokenToRestore])
 
-  const startSession = ({ token, user: profile }) => {
+  const authenticate = async (path, details) => {
+    const current = ++attempt.current
+    const { token, user: profile } = await api(path, { method: 'POST', body: details })
+    if (current !== attempt.current) return
     saveToken(token)
     setUser(profile)
   }
 
-  const login = async (details) =>
-    startSession(await api('/api/auth/login', { method: 'POST', body: details }))
-
-  const register = async (details) =>
-    startSession(await api('/api/auth/register', { method: 'POST', body: details }))
+  const login = (details) => authenticate('/api/auth/login', details)
+  const register = (details) => authenticate('/api/auth/register', details)
 
   const retry = () => {
     setRestoreError(null)
-    setRestoring(true)
+    setTokenToRestore(getToken())
   }
 
-  if (restoring) {
+  if (tokenToRestore) {
     return <p role="status" className="p-6 text-ink-soft">Loading…</p>
   }
 

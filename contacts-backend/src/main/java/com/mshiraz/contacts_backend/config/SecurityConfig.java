@@ -22,13 +22,13 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import com.mshiraz.contacts_backend.auth.JwtAuthenticationFilter;
-import com.mshiraz.contacts_backend.auth.JwtService;
+import com.mshiraz.contacts_backend.auth.AuthService;
 
 @Configuration
 public class SecurityConfig {
 
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService,
+	SecurityFilterChain securityFilterChain(HttpSecurity http, AuthService authService,
 			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
 		// csrf is off because the token travels in a header, there is no cookie to abuse
 		http.csrf(AbstractHttpConfigurer::disable)
@@ -42,7 +42,7 @@ public class SecurityConfig {
 				// hand 401s to GlobalExceptionHandler so they look like every other error
 				.exceptionHandling(errors -> errors.authenticationEntryPoint(
 						(request, response, ex) -> exceptionResolver.resolveException(request, response, null, ex)))
-				.addFilterBefore(new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
+				.addFilterBefore(new JwtAuthenticationFilter(authService), UsernamePasswordAuthenticationFilter.class);
 		return http.build();
 	}
 

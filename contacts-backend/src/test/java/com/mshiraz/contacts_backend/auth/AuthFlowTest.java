@@ -7,12 +7,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.OffsetDateTime;
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +32,9 @@ class AuthFlowTest {
 
 	@Autowired
 	private AuthService authService;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
 
 	@BeforeEach
 	void registerUser() {
@@ -79,6 +86,36 @@ class AuthFlowTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.email").value("ada@example.com"))
 				.andExpect(jsonPath("$.passwordHash").doesNotExist());
+	}
+
+	@Test
+	void bearerSchemeIsNotCaseSensitive() throws Exception {
+		String token = authService.login(new LoginRequest("ada@example.com", null, "password123")).token();
+
+		for (String scheme : List.of("bearer ", "BeArEr ")) {
+			mockMvc.perform(get("/api/users/me").header("Authorization", scheme + token))
+					.andExpect(status().isOk());
+		}
+	}
+
+	/** What happens when the database is rebuilt and a new account gets the id of an old one. */
+	@Test
+	void tokenOlderThanTheAccountIsRejected() throws Exception {
+		String token = authService.login(new LoginRequest("ada@example.com", null, "password123")).token();
+		jdbcTemplate.update("UPDATE users SET created_at = ? WHERE email = ?",
+				OffsetDateTime.now().plusMinutes(1), "ada@example.com");
+
+		mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + token))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void tokenOfDeletedAccountIsRejected() throws Exception {
+		String token = authService.login(new LoginRequest("ada@example.com", null, "password123")).token();
+		jdbcTemplate.update("DELETE FROM users WHERE email = ?", "ada@example.com");
+
+		mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + token))
+				.andExpect(status().isUnauthorized());
 	}
 
 	@Test

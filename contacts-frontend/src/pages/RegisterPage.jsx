@@ -61,40 +61,45 @@ export default function RegisterPage() {
       }
     >
       <title>Create account - Contacts</title>
-      <form onSubmit={handleSubmit} noValidate className="space-y-3">
+      <form onSubmit={handleSubmit} noValidate>
         <FormError message={formError} />
-        <div className="grid gap-3 sm:grid-cols-2">
+        <fieldset disabled={submitting} className="min-w-0 space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField
+              required
+              label="First name"
+              name="firstName"
+              autoComplete="given-name"
+              value={values.firstName}
+              error={errors.firstName}
+              onChange={(value) => setValue('firstName', value)}
+            />
+            <TextField
+              required
+              label="Last name"
+              name="lastName"
+              autoComplete="family-name"
+              value={values.lastName}
+              error={errors.lastName}
+              onChange={(value) => setValue('lastName', value)}
+            />
+          </div>
+          <IdentifierField legend="Sign up with" values={values} errors={errors} onChange={setValue} />
           <TextField
-            label="First name"
-            name="firstName"
-            autoComplete="given-name"
-            value={values.firstName}
-            error={errors.firstName}
-            onChange={(value) => setValue('firstName', value)}
+            required
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            hint="At least 8 characters"
+            value={values.password}
+            error={errors.password}
+            onChange={(value) => setValue('password', value)}
           />
-          <TextField
-            label="Last name"
-            name="lastName"
-            autoComplete="family-name"
-            value={values.lastName}
-            error={errors.lastName}
-            onChange={(value) => setValue('lastName', value)}
-          />
-        </div>
-        <IdentifierField legend="Sign up with" values={values} errors={errors} onChange={setValue} />
-        <TextField
-          label="Password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          hint="At least 8 characters"
-          value={values.password}
-          error={errors.password}
-          onChange={(value) => setValue('password', value)}
-        />
-        <Button type="submit" disabled={submitting} className="w-full">
-          {submitting ? 'Creating account…' : 'Create account'}
-        </Button>
+          <Button type="submit" className="w-full">
+            {submitting ? 'Creating account…' : 'Create account'}
+          </Button>
+        </fieldset>
       </form>
       <p className="mt-6 text-ink-soft">
         Already have an account?{' '}

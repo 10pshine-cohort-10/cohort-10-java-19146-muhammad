@@ -25,7 +25,7 @@ public class ContactService {
 
 	@Transactional(readOnly = true)
 	public Page<ContactResponse> search(Long userId, String search, int page, int size) {
-		return contactRepository.search(userId, search.trim(), PageRequest.of(page, size))
+		return contactRepository.search(userId, search.strip(), PageRequest.of(page, size))
 				.map(ContactResponse::from);
 	}
 
@@ -37,7 +37,7 @@ public class ContactService {
 	@Transactional
 	public ContactResponse create(Long userId, ContactRequest request) {
 		Contact contact = new Contact(userRepository.getReferenceById(userId),
-				request.firstName().trim(), request.lastName().trim(), cleanTitle(request.title()));
+				request.firstName().strip(), request.lastName().strip(), cleanTitle(request.title()));
 		addEmailsAndPhones(contact, request);
 
 		Contact saved = contactRepository.save(contact);
@@ -48,7 +48,7 @@ public class ContactService {
 	@Transactional
 	public ContactResponse update(Long userId, Long contactId, ContactRequest request) {
 		Contact contact = findOwned(userId, contactId);
-		contact.updateDetails(request.firstName().trim(), request.lastName().trim(), cleanTitle(request.title()));
+		contact.updateDetails(request.firstName().strip(), request.lastName().strip(), cleanTitle(request.title()));
 
 		// simplest thing that works: drop the old emails/phones and add what came in. no diffing, too lazy for that
 		contact.clearEmailsAndPhones();
@@ -71,11 +71,11 @@ public class ContactService {
 	}
 
 	private static void addEmailsAndPhones(Contact contact, ContactRequest request) {
-		request.emails().forEach(e -> contact.addEmail(e.label().trim(), e.email()));
-		request.phones().forEach(p -> contact.addPhone(p.label().trim(), p.phone()));
+		request.emails().forEach(e -> contact.addEmail(e.label().strip(), e.email()));
+		request.phones().forEach(p -> contact.addPhone(p.label().strip(), p.phone()));
 	}
 
 	private static String cleanTitle(String title) {
-		return title == null || title.isBlank() ? null : title.trim();
+		return title == null || title.isBlank() ? null : title.strip();
 	}
 }

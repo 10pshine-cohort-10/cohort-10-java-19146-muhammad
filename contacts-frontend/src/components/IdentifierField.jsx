@@ -32,6 +32,7 @@ export default function IdentifierField({ legend, values, errors, onChange }) {
       </div>
       <TextField
         key={selected.type}
+        required
         label={selected.fieldLabel}
         name={selected.type}
         type={selected.inputType}

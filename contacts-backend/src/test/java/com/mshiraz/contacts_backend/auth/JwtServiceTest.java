@@ -20,14 +20,14 @@ class JwtServiceTest {
 
 	@Test
 	void tokenCarriesTheUserId() {
-		assertThat(jwtService.extractUserId(jwtService.createToken(42L))).isEqualTo(42L);
+		assertThat(jwtService.parse(jwtService.createToken(42L)).getSubject()).isEqualTo("42");
 	}
 
 	@Test
 	void rejectsExpiredToken() {
 		String expired = new JwtService(SECRET, Duration.ofMinutes(-1)).createToken(42L);
 
-		assertThatThrownBy(() -> jwtService.extractUserId(expired)).isInstanceOf(ExpiredJwtException.class);
+		assertThatThrownBy(() -> jwtService.parse(expired)).isInstanceOf(ExpiredJwtException.class);
 	}
 
 	@Test
@@ -35,12 +35,12 @@ class JwtServiceTest {
 		String forged = new JwtService("some-other-secret-that-is-also-long-enough", Duration.ofHours(1))
 				.createToken(42L);
 
-		assertThatThrownBy(() -> jwtService.extractUserId(forged)).isInstanceOf(SignatureException.class);
+		assertThatThrownBy(() -> jwtService.parse(forged)).isInstanceOf(SignatureException.class);
 	}
 
 	@Test
 	void rejectsGarbage() {
-		assertThatThrownBy(() -> jwtService.extractUserId("not-a-token")).isInstanceOf(JwtException.class);
+		assertThatThrownBy(() -> jwtService.parse("not-a-token")).isInstanceOf(JwtException.class);
 	}
 
 	@Test

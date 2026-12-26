@@ -39,21 +39,24 @@ export default function LoginPage() {
       }
     >
       <title>Log in - Contacts</title>
-      <form onSubmit={handleSubmit} noValidate className="space-y-3">
+      <form onSubmit={handleSubmit} noValidate>
         <FormError message={formError} />
-        <IdentifierField legend="Log in with" values={values} errors={errors} onChange={setValue} />
-        <TextField
-          label="Password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          value={values.password}
-          error={errors.password}
-          onChange={(value) => setValue('password', value)}
-        />
-        <Button type="submit" disabled={submitting} className="w-full">
-          {submitting ? 'Logging in…' : 'Log in'}
-        </Button>
+        <fieldset disabled={submitting} className="min-w-0 space-y-3">
+          <IdentifierField legend="Log in with" values={values} errors={errors} onChange={setValue} />
+          <TextField
+            required
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            value={values.password}
+            error={errors.password}
+            onChange={(value) => setValue('password', value)}
+          />
+          <Button type="submit" className="w-full">
+            {submitting ? 'Logging in…' : 'Log in'}
+          </Button>
+        </fieldset>
       </form>
       <p className="mt-6 text-ink-soft">
         No account yet?{' '}

@@ -37,7 +37,7 @@ class UserServiceTest {
 
 	@Test
 	void changePasswordStoresTheNewHash() {
-		when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+		when(userRepository.findWithLockById(USER_ID)).thenReturn(Optional.of(user));
 		when(passwordEncoder.matches("password123", "old-hash")).thenReturn(true);
 		when(passwordEncoder.encode("new-password")).thenReturn("new-hash");
 
@@ -48,7 +48,7 @@ class UserServiceTest {
 
 	@Test
 	void changePasswordRejectsWrongCurrentPassword() {
-		when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+		when(userRepository.findWithLockById(USER_ID)).thenReturn(Optional.of(user));
 		when(passwordEncoder.matches("wrong", "old-hash")).thenReturn(false);
 
 		assertThatThrownBy(() -> userService.changePassword(USER_ID,
@@ -60,7 +60,7 @@ class UserServiceTest {
 
 	@Test
 	void changePasswordFailsForMissingUser() {
-		when(userRepository.findById(USER_ID)).thenReturn(Optional.empty());
+		when(userRepository.findWithLockById(USER_ID)).thenReturn(Optional.empty());
 
 		assertThatThrownBy(() -> userService.changePassword(USER_ID,
 				new ChangePasswordRequest("password123", "new-password")))

@@ -7,14 +7,18 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.sql.SQLException;
 import java.util.Optional;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -41,13 +45,13 @@ class AuthServiceTest {
 	void registersWithEmailAndHashesPassword() {
 		when(userRepository.existsByEmail("sam@example.com")).thenReturn(false);
 		when(passwordEncoder.encode("secret123")).thenReturn("hashed");
-		when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+		when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
 		AuthResponse response = authService.register(
 				new RegisterRequest("Sam", "Lee", "  Sam@Example.com ", null, "secret123"));
 
 		ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
-		verify(userRepository).save(captor.capture());
+		verify(userRepository).saveAndFlush(captor.capture());
 		assertThat(captor.getValue().getPasswordHash()).isEqualTo("hashed");
 		assertThat(captor.getValue().getPhone()).isNull();
 		assertThat(response.user().email()).isEqualTo("sam@example.com");
@@ -57,7 +61,7 @@ class AuthServiceTest {
 	void registersWithPhone() {
 		when(userRepository.existsByPhone("+923001234567")).thenReturn(false);
 		when(passwordEncoder.encode("secret123")).thenReturn("hashed");
-		when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+		when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
 		AuthResponse response = authService.register(
 				new RegisterRequest("Sam", "Lee", null, "+923001234567", "secret123"));
@@ -73,7 +77,30 @@ class AuthServiceTest {
 		assertThatThrownBy(() -> authService.register(
 				new RegisterRequest("Sam", "Lee", "sam@example.com", null, "secret123")))
 				.isInstanceOf(DuplicateResourceException.class);
-		verify(userRepository, never()).save(any());
+		verify(userRepository, never()).saveAndFlush(any());
+	}
+
+	@Test
+	void rejectsDuplicateThatSlipsPastTheCheck() {
+		when(userRepository.saveAndFlush(any(User.class))).thenThrow(violation(ConstraintKind.UNIQUE));
+
+		assertThatThrownBy(() -> authService.register(
+				new RegisterRequest("Sam", "Lee", "sam@example.com", null, "secret123")))
+				.isInstanceOf(DuplicateResourceException.class);
+	}
+
+	@Test
+	void otherDatabaseErrorsAreNotReportedAsDuplicates() {
+		when(userRepository.saveAndFlush(any(User.class))).thenThrow(violation(ConstraintKind.NOT_NULL));
+
+		assertThatThrownBy(() -> authService.register(
+				new RegisterRequest("Sam", "Lee", "sam@example.com", null, "secret123")))
+				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	private static DataIntegrityViolationException violation(ConstraintKind kind) {
+		return new DataIntegrityViolationException("rejected",
+				new ConstraintViolationException("rejected", new SQLException(), kind, "some_constraint"));
 	}
 
 	@Test

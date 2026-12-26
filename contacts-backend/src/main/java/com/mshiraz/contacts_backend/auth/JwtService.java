@@ -10,6 +10,7 @@ import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 
@@ -37,17 +38,15 @@ public class JwtService {
 	}
 
 	/**
-	 * Returns the user id stored in the token.
+	 * Checks the token and returns what is inside it. The subject is the user id.
 	 *
 	 * @throws io.jsonwebtoken.JwtException if the token is expired, tampered with or not a JWT
 	 */
-	public Long extractUserId(String token) {
-		String subject = Jwts.parser()
+	public Claims parse(String token) {
+		return Jwts.parser()
 				.verifyWith(key)
 				.build()
 				.parseSignedClaims(token)
-				.getPayload()
-				.getSubject();
-		return Long.valueOf(subject);
+				.getPayload();
 	}
 }

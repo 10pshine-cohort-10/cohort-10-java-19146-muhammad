@@ -3,9 +3,53 @@ const TOKEN_KEY = 'contacts.token'
 
 let unauthorizedHandler = null
 
-export const getToken = () => localStorage.getItem(TOKEN_KEY)
-export const saveToken = (token) => localStorage.setItem(TOKEN_KEY, token)
-export const clearToken = () => localStorage.removeItem(TOKEN_KEY)
+function readStoredToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+
+// Each tab uses its own copy, so requests always match the user shown on the page.
+// localStorage only keeps it for the next visit. If the browser blocks it, login still works until a refresh.
+let currentToken = readStoredToken()
+
+export const getToken = () => currentToken
+
+export function saveToken(token) {
+  currentToken = token
+  try {
+    localStorage.setItem(TOKEN_KEY, token)
+  } catch {
+    // storage is blocked or full, the copy above is enough for now
+  }
+}
+
+export function clearToken() {
+  const oldToken = currentToken
+  currentToken = null
+  try {
+    // another tab may have logged in as someone else already, leave that one alone
+    if (localStorage.getItem(TOKEN_KEY) === oldToken) localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // storage is blocked, so nothing was saved there
+  }
+}
+
+/** Calls the handler after another tab logged in or out. Returns a function that stops listening. */
+export function onTokenChangedElsewhere(handler) {
+  const listener = (event) => {
+    // key is null when the whole storage was cleared
+    if (event.key !== TOKEN_KEY && event.key !== null) return
+    const token = readStoredToken()
+    if (token === currentToken) return
+    currentToken = token
+    handler()
+  }
+  window.addEventListener('storage', listener)
+  return () => window.removeEventListener('storage', listener)
+}
 
 /** Called when the backend rejects our token, so the app can send the user back to login. */
 export function onUnauthorized(handler) {

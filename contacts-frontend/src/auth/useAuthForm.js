@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { flushSync } from 'react-dom'
 
 const commonValues = { identifierType: 'email', email: '', phone: '', password: '' }
 
@@ -33,10 +34,14 @@ export function useAuthForm({ initialValues, validate, submit }) {
     try {
       // on success the user is set and GuestRoute takes over, nothing left to do here
       await submit(values)
+      setSubmitting(false)
     } catch (error) {
-      if (!showErrors(form, error.fieldErrors ?? {})) setFormError(error.message)
+      // the fields are disabled while sending and can't be focused, so enable them first
+      flushSync(() => setSubmitting(false))
+      if (showErrors(form, error.fieldErrors ?? {})) return
+      setFormError(error.message)
+      form.querySelector('[type=submit]').focus()
     }
-    setSubmitting(false)
   }
 
   return { values, errors, formError, submitting, setValue, handleSubmit }
