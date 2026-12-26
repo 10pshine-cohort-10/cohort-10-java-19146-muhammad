@@ -1,0 +1,43 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/besley';
+@import '@fontsource-variable/schibsted-grotesk';
+
+/* Looks like a printed phone directory: paper, thin rules and one green ink. */
+@theme {
+  --font-display: 'Besley Variable', Georgia, serif;
+  --font-sans: 'Schibsted Grotesk Variable', Arial, sans-serif;
+
+  --color-paper: oklch(97.5% 0.008 130);
+  --color-paper-deep: oklch(93.5% 0.014 135);
+  --color-rule: oklch(83% 0.016 140);
+  --color-field-rule: oklch(60% 0.02 145);
+  --color-ink: oklch(25% 0.025 155);
+  --color-ink-soft: oklch(46% 0.025 150);
+  --color-accent: oklch(42% 0.095 155);
+  --color-accent-deep: oklch(34% 0.08 155);
+  --color-on-accent: oklch(98% 0.008 130);
+  --color-danger: oklch(47% 0.17 27);
+  --color-danger-soft: oklch(94% 0.025 27);
+}
+
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+
+  h1,
+  h2 {
+    @apply font-display font-semibold tracking-tight text-balance;
+    overflow-wrap: anywhere;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
