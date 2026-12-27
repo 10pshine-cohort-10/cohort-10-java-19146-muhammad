@@ -6,6 +6,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.mshiraz.contacts_backend.auth.AuthResponse;
+import com.mshiraz.contacts_backend.auth.JwtService;
 import com.mshiraz.contacts_backend.exception.BadRequestException;
 import com.mshiraz.contacts_backend.exception.ResourceNotFoundException;
 
@@ -16,10 +18,13 @@ public class UserService {
 
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
+	private final JwtService jwtService;
 
-	public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+	public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+			JwtService jwtService) {
 		this.userRepository = userRepository;
 		this.passwordEncoder = passwordEncoder;
+		this.jwtService = jwtService;
 	}
 
 	@Transactional(readOnly = true)
@@ -29,8 +34,9 @@ public class UserService {
 				.orElseThrow(() -> new ResourceNotFoundException("User not found"));
 	}
 
+	/** Logs out every device. The one that asked for it gets a new token, so it can stay logged in. */
 	@Transactional
-	public void changePassword(Long userId, ChangePasswordRequest request) {
+	public AuthResponse changePassword(Long userId, ChangePasswordRequest request) {
 		// locked, otherwise two changes at once could both pass the check with the same old password
 		User user = userRepository.findWithLockById(userId)
 				.orElseThrow(() -> new ResourceNotFoundException("User not found"));
@@ -41,5 +47,6 @@ public class UserService {
 
 		user.changePasswordHash(passwordEncoder.encode(request.newPassword()));
 		log.info("User id={} changed their password", userId);
+		return new AuthResponse(jwtService.createToken(userId, user.getTokenVersion()), UserResponse.from(user));
 	}
 }

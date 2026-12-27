@@ -17,6 +17,8 @@ import io.jsonwebtoken.security.Keys;
 @Service
 public class JwtService {
 
+	private static final String VERSION_CLAIM = "ver";
+
 	private final SecretKey key;
 	private final Duration expiration;
 
@@ -27,14 +29,20 @@ public class JwtService {
 		this.expiration = expiration;
 	}
 
-	public String createToken(Long userId) {
+	public String createToken(Long userId, int tokenVersion) {
 		Instant now = Instant.now();
 		return Jwts.builder()
 				.subject(String.valueOf(userId))
+				.claim(VERSION_CLAIM, tokenVersion)
 				.issuedAt(Date.from(now))
 				.expiration(Date.from(now.plus(expiration)))
 				.signWith(key)
 				.compact();
+	}
+
+	/** Null for tokens from before versions existed, those don't match any account. */
+	public Integer versionOf(Claims claims) {
+		return claims.get(VERSION_CLAIM, Integer.class);
 	}
 
 	/**

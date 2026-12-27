@@ -79,7 +79,7 @@ public class AuthService {
 	 * Returns the id of the user the token belongs to.
 	 *
 	 * @throws io.jsonwebtoken.JwtException if the token is not valid
-	 * @throws BadCredentialsException if the account is gone, or is newer than the token
+	 * @throws BadCredentialsException if the account is gone or newer than the token, or its password was changed
 	 */
 	@Transactional(readOnly = true)
 	public Long authenticate(String token) {
@@ -89,7 +89,8 @@ public class AuthService {
 		// ids can be reused after the database is rebuilt, and an old token must not open someone else's account.
 		// the token time has no fractions of a second, so give it one second
 		Instant issuedAt = claims.getIssuedAt().toInstant();
-		if (!userRepository.existsByIdAndCreatedAtBefore(userId, issuedAt.plusSeconds(1))) {
+		if (!userRepository.existsByIdAndTokenVersionAndCreatedAtBefore(userId, jwtService.versionOf(claims),
+				issuedAt.plusSeconds(1))) {
 			throw new BadCredentialsException("Token does not match an account");
 		}
 		return userId;
@@ -109,7 +110,7 @@ public class AuthService {
 	}
 
 	private AuthResponse toAuthResponse(User user) {
-		return new AuthResponse(jwtService.createToken(user.getId()), UserResponse.from(user));
+		return new AuthResponse(jwtService.createToken(user.getId(), user.getTokenVersion()), UserResponse.from(user));
 	}
 
 	private static String normalizeEmail(String email) {

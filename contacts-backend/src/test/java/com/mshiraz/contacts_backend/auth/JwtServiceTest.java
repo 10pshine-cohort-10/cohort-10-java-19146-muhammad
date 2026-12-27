@@ -20,12 +20,17 @@ class JwtServiceTest {
 
 	@Test
 	void tokenCarriesTheUserId() {
-		assertThat(jwtService.parse(jwtService.createToken(42L)).getSubject()).isEqualTo("42");
+		assertThat(jwtService.parse(jwtService.createToken(42L, 0)).getSubject()).isEqualTo("42");
+	}
+
+	@Test
+	void tokenCarriesTheVersion() {
+		assertThat(jwtService.versionOf(jwtService.parse(jwtService.createToken(42L, 3)))).isEqualTo(3);
 	}
 
 	@Test
 	void rejectsExpiredToken() {
-		String expired = new JwtService(SECRET, Duration.ofMinutes(-1)).createToken(42L);
+		String expired = new JwtService(SECRET, Duration.ofMinutes(-1)).createToken(42L, 0);
 
 		assertThatThrownBy(() -> jwtService.parse(expired)).isInstanceOf(ExpiredJwtException.class);
 	}
@@ -33,7 +38,7 @@ class JwtServiceTest {
 	@Test
 	void rejectsTokenSignedWithAnotherSecret() {
 		String forged = new JwtService("some-other-secret-that-is-also-long-enough", Duration.ofHours(1))
-				.createToken(42L);
+				.createToken(42L, 0);
 
 		assertThatThrownBy(() -> jwtService.parse(forged)).isInstanceOf(SignatureException.class);
 	}

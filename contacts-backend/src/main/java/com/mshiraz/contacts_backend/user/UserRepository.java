@@ -18,7 +18,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
 	boolean existsByPhone(String phone);
 
-	boolean existsByIdAndCreatedAtBefore(Long id, Instant createdBefore);
+	boolean existsByIdAndTokenVersionAndCreatedAtBefore(Long id, Integer tokenVersion, Instant createdBefore);
 
 	/** Locks the row until the transaction ends, so two updates of the same user run one after the other. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

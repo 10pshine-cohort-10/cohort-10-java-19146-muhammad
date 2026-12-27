@@ -16,6 +16,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.mshiraz.contacts_backend.auth.AuthResponse;
+import com.mshiraz.contacts_backend.auth.JwtService;
 import com.mshiraz.contacts_backend.exception.BadRequestException;
 import com.mshiraz.contacts_backend.exception.ResourceNotFoundException;
 
@@ -30,6 +32,9 @@ class UserServiceTest {
 	@Mock
 	private PasswordEncoder passwordEncoder;
 
+	@Mock
+	private JwtService jwtService;
+
 	@InjectMocks
 	private UserService userService;
 
@@ -40,10 +45,13 @@ class UserServiceTest {
 		when(userRepository.findWithLockById(USER_ID)).thenReturn(Optional.of(user));
 		when(passwordEncoder.matches("password123", "old-hash")).thenReturn(true);
 		when(passwordEncoder.encode("new-password")).thenReturn("new-hash");
+		when(jwtService.createToken(USER_ID, 1)).thenReturn("new-token");
 
-		userService.changePassword(USER_ID, new ChangePasswordRequest("password123", "new-password"));
+		AuthResponse response = userService.changePassword(USER_ID,
+				new ChangePasswordRequest("password123", "new-password"));
 
 		assertThat(user.getPasswordHash()).isEqualTo("new-hash");
+		assertThat(response.token()).isEqualTo("new-token");
 	}
 
 	@Test

@@ -1,13 +1,13 @@
 package com.mshiraz.contacts_backend.user;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.mshiraz.contacts_backend.auth.AuthResponse;
 
 import jakarta.validation.Valid;
 
@@ -27,9 +27,8 @@ public class UserController {
 	}
 
 	@PutMapping("/me/password")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	public void changePassword(@AuthenticationPrincipal Long userId,
+	public AuthResponse changePassword(@AuthenticationPrincipal Long userId,
 			@Valid @RequestBody ChangePasswordRequest request) {
-		userService.changePassword(userId, request);
+		return userService.changePassword(userId, request);
 	}
 }

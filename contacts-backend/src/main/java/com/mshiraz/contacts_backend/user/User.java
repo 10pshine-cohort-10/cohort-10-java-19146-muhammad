@@ -34,6 +34,9 @@ public class User {
 	@Column(name = "password_hash", nullable = false)
 	private String passwordHash;
 
+	@Column(name = "token_version", nullable = false)
+	private int tokenVersion;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -78,8 +81,14 @@ public class User {
 		return passwordHash;
 	}
 
+	/** Also makes every login token created before this one invalid. */
 	public void changePasswordHash(String passwordHash) {
 		this.passwordHash = passwordHash;
+		this.tokenVersion++;
+	}
+
+	public int getTokenVersion() {
+		return tokenVersion;
 	}
 
 	public Instant getCreatedAt() {

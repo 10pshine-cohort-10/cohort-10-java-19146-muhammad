@@ -1,5 +1,6 @@
 package com.mshiraz.contacts_backend.user;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -15,7 +16,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.jayway.jsonpath.JsonPath;
 import com.mshiraz.contacts_backend.auth.AuthService;
+import com.mshiraz.contacts_backend.auth.LoginRequest;
 import com.mshiraz.contacts_backend.auth.RegisterRequest;
 
 import jakarta.persistence.EntityManager;
@@ -63,10 +66,33 @@ class UserControllerTest {
 
 	@Test
 	void onlyTheNewPasswordWorksAfterAChange() throws Exception {
-		changePassword("password123", "new-password").andExpect(status().isNoContent());
+		changePassword("password123", "new-password").andExpect(status().isOk());
 
 		login("new-password").andExpect(status().isOk());
 		login("password123").andExpect(status().isUnauthorized());
+	}
+
+	private ResultActions me(String withToken) throws Exception {
+		return mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + withToken));
+	}
+
+	@Test
+	void passwordChangeLogsOutEveryOtherDevice() throws Exception {
+		String otherDevice = authService.login(new LoginRequest("ada@example.com", null, "password123")).token();
+
+		String body = changePassword("password123", "new-password").andReturn().getResponse().getContentAsString();
+		String newToken = JsonPath.read(body, "$.token");
+
+		me(otherDevice).andExpect(status().isUnauthorized());
+		me(token).andExpect(status().isUnauthorized());
+		me(newToken).andExpect(status().isOk());
+	}
+
+	@Test
+	void failedPasswordChangeKeepsTheLogin() throws Exception {
+		changePassword("wrong-password", "new-password").andExpect(status().isBadRequest());
+
+		me(token).andExpect(status().isOk());
 	}
 
 	@Test

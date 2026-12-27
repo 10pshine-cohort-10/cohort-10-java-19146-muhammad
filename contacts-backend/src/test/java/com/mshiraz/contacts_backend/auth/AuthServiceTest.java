@@ -3,6 +3,7 @@ package com.mshiraz.contacts_backend.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -108,7 +109,7 @@ class AuthServiceTest {
 		User user = new User("Sam", "Lee", "sam@example.com", null, "hashed");
 		when(userRepository.findByEmail("sam@example.com")).thenReturn(Optional.of(user));
 		when(passwordEncoder.matches("secret123", "hashed")).thenReturn(true);
-		when(jwtService.createToken(user.getId())).thenReturn("a-token");
+		when(jwtService.createToken(user.getId(), user.getTokenVersion())).thenReturn("a-token");
 
 		AuthResponse response = authService.login(new LoginRequest("Sam@Example.com", null, "secret123"));
 
@@ -124,6 +125,6 @@ class AuthServiceTest {
 
 		assertThatThrownBy(() -> authService.login(new LoginRequest(null, "+923001234567", "wrong")))
 				.isInstanceOf(BadCredentialsException.class);
-		verify(jwtService, never()).createToken(any());
+		verify(jwtService, never()).createToken(any(), anyInt());
 	}
 }
