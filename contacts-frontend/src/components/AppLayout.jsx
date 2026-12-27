@@ -1,9 +1,8 @@
-import { Link, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
-import Button from './Button'
 
 export default function AppLayout() {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
 
   return (
     <div className="mx-auto max-w-5xl px-5 sm:px-10">
@@ -11,14 +10,15 @@ export default function AppLayout() {
         <Link to="/contacts" className="rounded-sm font-display text-lg font-bold hover:text-accent active:text-accent-deep">
           Contacts
         </Link>
-        <div className="flex min-w-0 items-center gap-4">
-          <span className="truncate text-ink-soft">
+        <NavLink
+          to="/profile"
+          aria-label={`Your profile, ${user.firstName} ${user.lastName}`}
+          className="flex h-11 min-w-0 items-center rounded-sm font-semibold underline-offset-4 hover:underline active:text-accent-deep aria-[current=page]:underline"
+        >
+          <span className="truncate">
             {user.firstName} {user.lastName}
           </span>
-          <Button variant="quiet" onClick={logout}>
-            Log out
-          </Button>
-        </div>
+        </NavLink>
       </header>
       <main className="py-10">
         <Outlet />

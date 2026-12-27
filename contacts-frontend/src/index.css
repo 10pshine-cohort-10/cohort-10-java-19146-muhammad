@@ -17,6 +17,7 @@
   --color-accent-deep: oklch(34% 0.08 155);
   --color-on-accent: oklch(98% 0.008 130);
   --color-danger: oklch(47% 0.17 27);
+  --color-danger-deep: oklch(39% 0.15 27);
   --color-danger-soft: oklch(94% 0.025 27);
 }
 
@@ -24,6 +25,15 @@
   html,
   body {
     overflow-x: clip;
+  }
+
+  html {
+    scrollbar-gutter: stable;
+  }
+
+  /* the page behind an open modal should not scroll */
+  html:has(dialog[open]) {
+    overflow: hidden;
   }
 
   body {

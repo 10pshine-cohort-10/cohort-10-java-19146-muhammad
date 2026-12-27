@@ -1,18 +1,19 @@
 import { useState } from 'react'
 import { flushSync } from 'react-dom'
 
-const commonValues = { identifierType: 'email', email: '', phone: '', password: '' }
-
-/** State and submit handling shared by the login and register forms. */
-export function useAuthForm({ initialValues, validate, submit }) {
-  const [values, setValues] = useState({ ...commonValues, ...initialValues })
+/** State, errors and submit handling for all forms. Errors are matched to the inputs by their name. */
+export function useForm({ initialValues, validate, submit }) {
+  const [values, setValues] = useState(initialValues)
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const setValue = (name, value) => {
+  /** Pass errorPrefix when only a part of the value changed, like "emails[1].email". */
+  const setValue = (name, value, errorPrefix = name) => {
     setValues((current) => ({ ...current, [name]: value }))
-    setErrors((current) => ({ ...current, [name]: undefined }))
+    setErrors((current) =>
+      Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(errorPrefix))),
+    )
     setFormError(null)
   }
 
@@ -32,7 +33,6 @@ export function useAuthForm({ initialValues, validate, submit }) {
 
     setSubmitting(true)
     try {
-      // on success the user is set and GuestRoute takes over, nothing left to do here
       await submit(values)
       setSubmitting(false)
     } catch (error) {

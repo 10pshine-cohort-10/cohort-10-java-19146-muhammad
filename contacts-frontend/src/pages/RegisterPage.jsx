@@ -1,22 +1,17 @@
 import { Link } from 'react-router-dom'
 import { identifierPayload, validateIdentifier } from '../auth/identifier'
 import { useAuth } from '../auth/useAuth'
-import { useAuthForm } from '../auth/useAuthForm'
 import AuthLayout from '../components/AuthLayout'
 import Button from '../components/Button'
 import FormError from '../components/FormError'
 import IdentifierField from '../components/IdentifierField'
 import TextField from '../components/TextField'
+import { useForm } from '../hooks/useForm'
+import { validateNewPassword } from '../validation'
 
 function validateName(label, value) {
   if (!value.trim()) return `Enter your ${label}`
   if (value.length > 50) return 'Keep it under 50 characters'
-}
-
-function validatePassword(password) {
-  if (!password.trim()) return 'Choose a password'
-  if (password.length < 8) return 'Too short, use at least 8 characters'
-  if (password.length > 128) return 'Too long, 128 characters is the limit'
 }
 
 // same rules as RegisterRequest in the backend. if you change one change the other also, i will forget
@@ -24,13 +19,13 @@ const validate = (values) => ({
   firstName: validateName('first name', values.firstName),
   lastName: validateName('last name', values.lastName),
   [values.identifierType]: validateIdentifier(values.identifierType, values[values.identifierType]),
-  password: validatePassword(values.password),
+  password: validateNewPassword(values.password),
 })
 
 export default function RegisterPage() {
   const { register } = useAuth()
-  const { values, errors, formError, submitting, setValue, handleSubmit } = useAuthForm({
-    initialValues: { firstName: '', lastName: '' },
+  const { values, errors, formError, submitting, setValue, handleSubmit } = useForm({
+    initialValues: { firstName: '', lastName: '', identifierType: 'email', email: '', phone: '', password: '' },
     validate,
     submit: (form) =>
       register({

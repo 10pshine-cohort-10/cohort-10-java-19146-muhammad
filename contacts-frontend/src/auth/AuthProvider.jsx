@@ -8,7 +8,7 @@ export default function AuthProvider({ children }) {
   // with a saved token we first have to ask the backend who it belongs to
   const [tokenToRestore, setTokenToRestore] = useState(getToken)
   const [restoreError, setRestoreError] = useState(null)
-  // goes up with every login, register and logout, so a slow old answer can be ignored
+  // goes up with every login, register, password change and logout, so a slow old answer can be ignored
   const attempt = useRef(0)
 
   const logout = () => {
@@ -58,9 +58,9 @@ export default function AuthProvider({ children }) {
     }
   }, [tokenToRestore])
 
-  const authenticate = async (path, details) => {
+  const authenticate = async (path, details, method = 'POST') => {
     const current = ++attempt.current
-    const { token, user: profile } = await api(path, { method: 'POST', body: details })
+    const { token, user: profile } = await api(path, { method, body: details })
     if (current !== attempt.current) return
     saveToken(token)
     setUser(profile)
@@ -68,6 +68,9 @@ export default function AuthProvider({ children }) {
 
   const login = (details) => authenticate('/api/auth/login', details)
   const register = (details) => authenticate('/api/auth/register', details)
+
+  // the backend logs out every device, and sends a new token for this one
+  const changePassword = (details) => authenticate('/api/users/me/password', details, 'PUT')
 
   const retry = () => {
     setRestoreError(null)
@@ -89,5 +92,5 @@ export default function AuthProvider({ children }) {
     )
   }
 
-  return <AuthContext value={{ user, login, register, logout }}>{children}</AuthContext>
+  return <AuthContext value={{ user, login, register, changePassword, logout }}>{children}</AuthContext>
 }

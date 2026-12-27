@@ -2,12 +2,12 @@ import { Link } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { identifierPayload, validateIdentifier } from '../auth/identifier'
 import { useAuth } from '../auth/useAuth'
-import { useAuthForm } from '../auth/useAuthForm'
 import AuthLayout from '../components/AuthLayout'
 import Button from '../components/Button'
 import FormError from '../components/FormError'
 import IdentifierField from '../components/IdentifierField'
 import TextField from '../components/TextField'
+import { useForm } from '../hooks/useForm'
 
 const validate = (values) => ({
   [values.identifierType]: validateIdentifier(values.identifierType, values[values.identifierType]),
@@ -16,7 +16,8 @@ const validate = (values) => ({
 
 export default function LoginPage() {
   const { login } = useAuth()
-  const { values, errors, formError, submitting, setValue, handleSubmit } = useAuthForm({
+  const { values, errors, formError, submitting, setValue, handleSubmit } = useForm({
+    initialValues: { identifierType: 'email', email: '', phone: '', password: '' },
     validate,
     submit: async (form) => {
       const usesEmail = form.identifierType === 'email'

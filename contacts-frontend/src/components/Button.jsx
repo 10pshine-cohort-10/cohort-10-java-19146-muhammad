@@ -1,5 +1,6 @@
 const variants = {
   primary: 'bg-accent text-on-accent hover:bg-accent-deep',
+  danger: 'bg-danger text-on-accent hover:bg-danger-deep',
   quiet: 'border border-field-rule text-ink hover:bg-paper-deep',
 }
 
