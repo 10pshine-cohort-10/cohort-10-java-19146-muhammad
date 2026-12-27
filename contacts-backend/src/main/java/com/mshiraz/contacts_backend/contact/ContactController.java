@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 @RestController
@@ -33,7 +34,8 @@ public class ContactController {
 	@GetMapping
 	public PagedModel<ContactResponse> list(@AuthenticationPrincipal Long userId,
 			@RequestParam(defaultValue = "")
-			@Size(max = 101, message = "Search must be at most 101 characters") String search,
+			@Size(max = 101, message = "Search must be at most 101 characters")
+			@Pattern(regexp = "[^\\x00]*", message = "Search has a character that is not allowed") String search,
 			@RequestParam(defaultValue = "0")
 			@Min(value = 0, message = "Page must be 0 or more")
 			@Max(value = 1_000_000, message = "Page is too large") int page,

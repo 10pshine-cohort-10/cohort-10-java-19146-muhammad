@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import Button from '../components/Button'
 import ContactDetailsModal from '../contacts/ContactDetailsModal'
@@ -14,6 +14,13 @@ export default function ContactsPage() {
   const [modal, setModal] = useState(null)
   const [notice, setNotice] = useState('')
   const headingRef = useRef(null)
+  const savedRef = useRef(false)
+
+  // after an edit the contact may not match the search anymore. then its Edit button is gone, and the focus with it
+  useEffect(() => {
+    if (savedRef.current && document.activeElement === document.body) headingRef.current.focus()
+    savedRef.current = false
+  }, [data])
 
   const open = (type) => (contact) => {
     setNotice('')
@@ -23,6 +30,7 @@ export default function ContactsPage() {
 
   const handleSaved = (saved) => {
     setNotice(`${saved.firstName} ${saved.lastName} was saved.`)
+    savedRef.current = true
     close()
     reload()
   }

@@ -22,7 +22,13 @@ export function saveToken(token) {
   try {
     localStorage.setItem(TOKEN_KEY, token)
   } catch {
-    // storage is blocked or full, the copy above is enough for now
+    // storage is blocked or full, the copy above is enough for now.
+    // but an older token must not stay behind, or the next visit opens that account
+    try {
+      localStorage.removeItem(TOKEN_KEY)
+    } catch {
+      // blocked completely, nothing more we can do
+    }
   }
 }
 
@@ -90,6 +96,9 @@ export async function api(path, { method = 'GET', body } = {}) {
   // wrong login details are a 401 too, but then no token was sent.
   // comparing with the current token ignores late answers from an old session
   if (response.status === 401 && token && token === getToken()) {
+    // only this tab forgets it. Removing it from storage looks like a logout to the other tabs,
+    // and one of them may be waiting for the new token after a password change
+    currentToken = null
     unauthorizedHandler?.()
   }
   throw new ApiError(

@@ -130,6 +130,19 @@ class ContactControllerTest {
 		call(get("/api/contacts").param("page", "abc"), ownerToken).andExpect(status().isBadRequest());
 	}
 
+	// Postgres can't store this character, H2 can, so check that it never gets that far
+	@Test
+	void nulCharacterIsRejected() throws Exception {
+		for (String value : List.of("Grace", "Admiral", "personal")) {
+			String body = UPDATED_BODY.replace(value, "\\u0000" + value);
+			call(post("/api/contacts").content(body), ownerToken).andExpect(status().isBadRequest());
+			call(put("/api/contacts/{id}", contactId).content(body), ownerToken).andExpect(status().isBadRequest());
+		}
+		call(get("/api/contacts").param("search", "\0"), ownerToken)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors.search").exists());
+	}
+
 	@Test
 	void updateIsPersisted() throws Exception {
 		call(put("/api/contacts/{id}", contactId).content(UPDATED_BODY), ownerToken).andExpect(status().isOk());

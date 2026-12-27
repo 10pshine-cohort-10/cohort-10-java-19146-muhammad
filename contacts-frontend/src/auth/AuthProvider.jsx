@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { api, clearToken, getToken, onTokenChangedElsewhere, onUnauthorized, saveToken } from '../api/client'
 import Button from '../components/Button'
 import { AuthContext } from './useAuth'
@@ -18,10 +19,7 @@ export default function AuthProvider({ children }) {
   }
 
   useEffect(() => {
-    onUnauthorized(() => {
-      clearToken()
-      setUser(null)
-    })
+    onUnauthorized(() => setUser(null))
     return () => onUnauthorized(null)
   }, [])
 
@@ -30,9 +28,13 @@ export default function AuthProvider({ children }) {
     () =>
       onTokenChangedElsewhere(() => {
         attempt.current++
-        setUser(null)
-        setRestoreError(null)
-        setTokenToRestore(getToken())
+        // right now and not on the next render: an open form still belongs to the old account,
+        // and submitting it would already use the new token
+        flushSync(() => {
+          setUser(null)
+          setRestoreError(null)
+          setTokenToRestore(getToken())
+        })
       }),
     [],
   )
