@@ -61,7 +61,7 @@ class ContactServiceTest {
 		Contact contact = new Contact(owner, "Old", "Name", null);
 		contact.addEmail("personal", "old@example.com");
 		contact.addPhone("work", "1234567");
-		when(contactRepository.findByIdAndUserId(CONTACT_ID, USER_ID)).thenReturn(Optional.of(contact));
+		when(contactRepository.findWithLockByIdAndUserId(CONTACT_ID, USER_ID)).thenReturn(Optional.of(contact));
 
 		ContactResponse response = contactService.update(USER_ID, CONTACT_ID, request("Grace", "Admiral"));
 
@@ -72,7 +72,7 @@ class ContactServiceTest {
 
 	@Test
 	void deleteDoesNothingWhenContactIsNotOwned() {
-		when(contactRepository.findByIdAndUserId(CONTACT_ID, USER_ID)).thenReturn(Optional.empty());
+		when(contactRepository.findWithLockByIdAndUserId(CONTACT_ID, USER_ID)).thenReturn(Optional.empty());
 
 		assertThatThrownBy(() -> contactService.delete(USER_ID, CONTACT_ID))
 				.isInstanceOf(ResourceNotFoundException.class);

@@ -50,6 +50,7 @@ class JwtServiceTest {
 
 	@Test
 	void refusesShortSecret() {
-		assertThatThrownBy(() -> new JwtService("short", Duration.ofHours(1))).isInstanceOf(WeakKeyException.class);
+		Duration expiration = Duration.ofHours(1);
+		assertThatThrownBy(() -> new JwtService("short", expiration)).isInstanceOf(WeakKeyException.class);
 	}
 }
