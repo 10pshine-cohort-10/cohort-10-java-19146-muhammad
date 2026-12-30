@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.ErrorResponseException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -88,6 +90,20 @@ public class GlobalExceptionHandler {
 				? ex.getMessage()
 				: "You need to log in to access this resource";
 		return build(HttpStatus.UNAUTHORIZED, message, request);
+	}
+
+	@ExceptionHandler(MaxUploadSizeExceededException.class)
+	public ResponseEntity<ApiError> handleUploadTooLarge(MaxUploadSizeExceededException ex,
+			HttpServletRequest request) {
+		log.warn("Upload too large on {}", request.getRequestURI());
+		return build(HttpStatus.CONTENT_TOO_LARGE, "The file is too large, 2 MB is the limit", request);
+	}
+
+	/** The request has no file in it, or the upload was cut off. */
+	@ExceptionHandler(MultipartException.class)
+	public ResponseEntity<ApiError> handleBadUpload(MultipartException ex, HttpServletRequest request) {
+		log.warn("Bad upload on {}: {}", request.getRequestURI(), ex.getMessage());
+		return build(HttpStatus.BAD_REQUEST, "The file could not be uploaded", request);
 	}
 
 	/** Covers Spring's own web errors: unknown URL (404), wrong HTTP method (405), unsupported media type (415)... */

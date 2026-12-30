@@ -13,5 +13,35 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
 
+  # Code analysis. The profile keeps both out of a normal "docker compose up", see the README
+  sonarqube:
+    image: sonarqube:26.12.0.136340-community
+    container_name: contacts-sonarqube
+    profiles: [sonar]
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - sonarqube-data:/opt/sonarqube/data
+      - sonarqube-extensions:/opt/sonarqube/extensions
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s localhost:9000/api/system/status | grep -q UP"]
+      interval: 5s
+      retries: 60
+
+  # runs once: reads the code, sends the result to sonarqube and stops
+  sonar-scanner:
+    image: sonarsource/sonar-scanner-cli:12.5
+    profiles: [sonar]
+    depends_on:
+      sonarqube:
+        condition: service_healthy
+    environment:
+      SONAR_HOST_URL: http://sonarqube:9000
+      SONAR_TOKEN: ${SONAR_TOKEN:-}
+    volumes:
+      - ..:/usr/src:ro
+
 volumes:
   postgres-data:
+  sonarqube-data:
+  sonarqube-extensions:

@@ -56,6 +56,7 @@ export default function EntryFields({
       {rows.map((row, index) => {
         const labelName = `${list}[${index}].label`
         const valueName = `${list}[${index}].${field}`
+        const rowName = `${fieldLabel.toLowerCase()} ${index + 1}`
         return (
           <div key={row.key} className="grid gap-x-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <TextField
@@ -82,7 +83,7 @@ export default function EntryFields({
             {rows.length > 1 && (
               <button
                 type="button"
-                aria-label={`Remove ${row.value || `${fieldLabel.toLowerCase()} ${index + 1}`}`}
+                aria-label={`Remove ${row.value || rowName}`}
                 onClick={() => removeRow(index)}
                 className="-mt-3 mb-2 h-11 cursor-pointer justify-self-end rounded-sm px-2 text-sm font-semibold text-danger underline-offset-4 hover:underline active:text-danger-deep sm:col-span-2"
               >
