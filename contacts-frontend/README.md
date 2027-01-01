@@ -8,7 +8,8 @@
 The React frontend of the contact management system: React 19, Vite and Tailwind CSS.
 
 ## Run it
-You need Node.js 22.12 or newer, and the backend has to be running (see `contacts-backend/README.md`).
+You need Node.js 22.22.2 or a later 22, 24.15 or a later 24, or 26 and newer. Versions 23 and 25 are not supported by
+the test tools. The backend also has to be running (see `contacts-backend/README.md`).
 
 1. `npm install`
 2. `npm run dev`, then open http://localhost:5173

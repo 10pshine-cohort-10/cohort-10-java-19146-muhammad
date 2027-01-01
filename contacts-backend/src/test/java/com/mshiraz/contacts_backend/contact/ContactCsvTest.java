@@ -43,6 +43,35 @@ class ContactCsvTest {
 	}
 
 	@Test
+	void keepsValuesThatLookLikeGoogleSyntax() {
+		Contact contact = new Contact(null, "Ada", "Lovelace", null);
+		contact.addEmail("* Home", "\"a:::b\"@example.com");
+		contact.addEmail("'* Work", "\"a\\\" ::: b\"@example.com");
+		contact.addPhone("*", "0421234567");
+
+		assertThat(ContactCsv.read(ContactCsv.write(List.of(contact)))).extracting(ContactCsv.Row::contact)
+				.containsExactly(new ContactRequest("Ada", "Lovelace", "",
+						List.of(new EmailDto("* Home", "\"a:::b\"@example.com"),
+								new EmailDto("'* Work", "\"a\\\" ::: b\"@example.com")),
+						List.of(new PhoneDto("*", "0421234567"))));
+	}
+
+	@Test
+	void splitsGoogleValuesAroundAQuotedAddress() {
+		assertThat(read(HEADER + "Ada,Lovelace,,* '* Home,\"\"\"a:::b\"\"@example.com ::: '+c@example.com\",,123\n"))
+				.first().extracting(row -> row.contact().emails()).isEqualTo(List.of(
+						new EmailDto("* Home", "\"a:::b\"@example.com"), new EmailDto("* Home", "+c@example.com")));
+	}
+
+	@Test
+	void readsEveryNumberedColumn() {
+		assertThat(read("First Name,Last Name,E-mail 1 - Value,Phone 1 - Value,E-mail 25 - Label,E-mail 25 - Value\n"
+				+ "Ada,Lovelace,ada@example.com,0421234567,Work,late@example.com\n"))
+				.first().extracting(row -> row.contact().emails()).isEqualTo(List.of(
+						new EmailDto("Other", "ada@example.com"), new EmailDto("Work", "late@example.com")));
+	}
+
+	@Test
 	void readsAGoogleExport() {
 		List<ContactCsv.Row> rows = read("""
 				Nickname,Last Name,First Name,E-mail 1 - Label,E-mail 1 - Value,Phone 1 - Label,Phone 1 - Value

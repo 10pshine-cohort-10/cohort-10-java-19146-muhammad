@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -31,14 +32,14 @@ final class ContactCsv {
 
 	static final int MAX_ROWS = 2000;
 
-	// a contact can have 10, so a row with more still gets rejected. just stops a file with thousands of columns
-	private static final int MAX_ENTRY_COLUMNS = 20;
-
 	private static final String FIRST_NAME = "First Name";
 	private static final String LAST_NAME = "Last Name";
 	private static final String TITLE = "Organization Title";
 	private static final String EMAIL = "E-mail";
 	private static final String PHONE = "Phone";
+	private static final String LABEL_SUFFIX = " - Label";
+	private static final String VALUE_SUFFIX = " - Value";
+	private static final int NO_COLUMN = -1;
 
 	private static final String BYTE_ORDER_MARK = "\uFEFF";
 	private static final String DEFAULT_LABEL = "Other";
@@ -48,10 +49,18 @@ final class ContactCsv {
 
 	private static final Pattern PHONE_PUNCTUATION = Pattern.compile("[\\s().-]");
 	private static final Pattern PHONE_NUMBER = Pattern.compile("\\+?\\d+");
-	private static final Pattern FORMULA = Pattern.compile("'*[=+\\-@].*", Pattern.DOTALL);
+	private static final Pattern NEEDS_ESCAPE = Pattern.compile("'*([=+\\-@]|\\* ).*", Pattern.DOTALL);
 
 	/** One line of the file. The number is the one a spreadsheet shows, the header is row 1. */
 	record Row(int number, ContactRequest contact) {
+	}
+
+	/** Where to find the values in a row. */
+	private record Columns(int firstName, int lastName, int title, List<EntryColumn> emails,
+			List<EntryColumn> phones) {
+	}
+
+	private record EntryColumn(int label, int value) {
 	}
 
 	private ContactCsv() {
@@ -71,9 +80,9 @@ final class ContactCsv {
 
 			for (Contact contact : contacts) {
 				List<String> cells = new ArrayList<>();
-				cells.add(escapeFormula(contact.getFirstName()));
-				cells.add(escapeFormula(contact.getLastName()));
-				cells.add(contact.getTitle() == null ? "" : escapeFormula(contact.getTitle()));
+				cells.add(escape(contact.getFirstName()));
+				cells.add(escape(contact.getLastName()));
+				cells.add(contact.getTitle() == null ? "" : escape(contact.getTitle()));
 				contact.getEmails().forEach(e -> cells.addAll(entryCells(e.getLabel(), e.getEmail())));
 				cells.addAll(emptyEntries(emailColumns - contact.getEmails().size()));
 				contact.getPhones().forEach(p -> cells.addAll(entryCells(p.getLabel(), p.getPhone())));
@@ -89,7 +98,7 @@ final class ContactCsv {
 	private static List<String> entryCells(String label, String value) {
 		// a phone starting with + stays as it is, it only has digits after that and can't be a formula
 		boolean isPhone = PHONE_NUMBER.matcher(value).matches();
-		return List.of(escapeFormula(label), isPhone ? value : escapeFormula(value));
+		return List.of(escape(label), isPhone ? value : escape(value));
 	}
 
 	/** Keeps the phones below the phone headers when a contact has fewer emails than others. */
@@ -99,21 +108,30 @@ final class ContactCsv {
 
 	/** Only reads the rows, their values are not validated yet. */
 	static List<Row> read(byte[] file) {
-		List<CSVRecord> records = parse(decode(file));
-		if (records.isEmpty()) {
-			throw new BadRequestException("The file is empty");
-		}
-		Map<String, Integer> columns = readHeader(records.getFirst());
+		// empty lines are kept, otherwise the row numbers would not match the file
+		CSVFormat format = CSVFormat.RFC4180.builder().setIgnoreEmptyLines(false).get();
+		try (CSVParser parser = CSVParser.parse(new StringReader(decode(file)), format)) {
+			Iterator<CSVRecord> records = parser.iterator();
+			if (!records.hasNext()) {
+				throw new BadRequestException("The file is empty");
+			}
+			Columns columns = readHeader(records.next());
 
-		List<CSVRecord> filledRows = records.stream().skip(1)
-				.filter(row -> row.stream().anyMatch(cell -> !cell.isBlank()))
-				.toList();
-		if (filledRows.size() > MAX_ROWS) {
-			throw new BadRequestException("The file has too many contacts, " + MAX_ROWS + " is the limit");
+			List<Row> rows = new ArrayList<>();
+			while (records.hasNext()) {
+				CSVRecord row = records.next();
+				if (row.stream().allMatch(String::isBlank)) {
+					continue;
+				}
+				if (rows.size() == MAX_ROWS) {
+					throw new BadRequestException("The file has too many contacts, " + MAX_ROWS + " is the limit");
+				}
+				rows.add(new Row((int) row.getRecordNumber(), toRequest(row, columns)));
+			}
+			return rows;
+		} catch (IOException | UncheckedIOException _) {
+			throw new BadRequestException("The file is not a valid CSV file");
 		}
-		return filledRows.stream()
-				.map(row -> new Row((int) row.getRecordNumber(), toRequest(row, columns)))
-				.toList();
 	}
 
 	private static String decode(byte[] file) {
@@ -130,61 +148,92 @@ final class ContactCsv {
 		throw new BadRequestException("The file could not be read. Save it as \"CSV UTF-8\" and try again");
 	}
 
-	private static List<CSVRecord> parse(String text) {
-		// empty lines are kept, otherwise the row numbers would not match the file
-		CSVFormat format = CSVFormat.RFC4180.builder().setIgnoreEmptyLines(false).get();
-		try (CSVParser parser = CSVParser.parse(new StringReader(text), format)) {
-			return parser.getRecords();
-		} catch (IOException | UncheckedIOException _) {
-			throw new BadRequestException("The file is not a valid CSV file");
-		}
-	}
-
-	private static Map<String, Integer> readHeader(CSVRecord header) {
-		Map<String, Integer> columns = new HashMap<>();
+	private static Columns readHeader(CSVRecord header) {
+		Map<String, Integer> byName = new HashMap<>();
 		for (int i = 0; i < header.size(); i++) {
-			columns.putIfAbsent(key(header.get(i).strip()), i);
+			byName.putIfAbsent(key(header.get(i)), i);
 		}
 		List<String> missing = Stream.of(FIRST_NAME, LAST_NAME, valueColumn(EMAIL, 1), valueColumn(PHONE, 1))
-				.filter(name -> !columns.containsKey(key(name)))
+				.filter(name -> !byName.containsKey(key(name)))
 				.toList();
 		if (!missing.isEmpty()) {
 			throw new BadRequestException("The first row must have these columns too: " + String.join(", ", missing));
 		}
+		return new Columns(byName.get(key(FIRST_NAME)), byName.get(key(LAST_NAME)),
+				byName.getOrDefault(key(TITLE), NO_COLUMN),
+				findEntryColumns(header, byName, EMAIL), findEntryColumns(header, byName, PHONE));
+	}
+
+	/** All of them, however many there are. A contact with too many entries is rejected later. */
+	private static List<EntryColumn> findEntryColumns(CSVRecord header, Map<String, Integer> byName, String type) {
+		Pattern valueColumn = Pattern.compile(key(type) + " \\d+" + VALUE_SUFFIX.toLowerCase(Locale.ROOT));
+		List<EntryColumn> columns = new ArrayList<>();
+		for (int i = 0; i < header.size(); i++) {
+			String name = key(header.get(i));
+			if (valueColumn.matcher(name).matches()) {
+				String label = name.substring(0, name.length() - VALUE_SUFFIX.length()) + LABEL_SUFFIX.toLowerCase(Locale.ROOT);
+				columns.add(new EntryColumn(byName.getOrDefault(label, NO_COLUMN), i));
+			}
+		}
 		return columns;
 	}
 
-	private static ContactRequest toRequest(CSVRecord row, Map<String, Integer> columns) {
+	private static ContactRequest toRequest(CSVRecord row, Columns columns) {
 		return new ContactRequest(
-				cell(row, columns, FIRST_NAME),
-				cell(row, columns, LAST_NAME),
-				cell(row, columns, TITLE),
-				readEntries(row, columns, EMAIL, EmailDto::new),
-				readEntries(row, columns, PHONE,
+				unescape(cell(row, columns.firstName())),
+				unescape(cell(row, columns.lastName())),
+				unescape(cell(row, columns.title())),
+				readEntries(row, columns.emails(), EmailDto::new),
+				readEntries(row, columns.phones(),
 						(label, phone) -> new PhoneDto(label, PHONE_PUNCTUATION.matcher(phone).replaceAll(""))));
 	}
 
-	private static <T> List<T> readEntries(CSVRecord row, Map<String, Integer> columns, String type,
+	private static <T> List<T> readEntries(CSVRecord row, List<EntryColumn> columns,
 			BiFunction<String, String, T> create) {
 		List<T> entries = new ArrayList<>();
-		for (int number = 1; number <= MAX_ENTRY_COLUMNS; number++) {
-			String label = cell(row, columns, labelColumn(type, number));
-			if (label.startsWith(MAIN_ENTRY_MARK)) {
-				label = label.substring(MAIN_ENTRY_MARK.length()).strip();
+		for (EntryColumn column : columns) {
+			if (column.value() >= row.size()) {
+				break; // the row is shorter than the header, and the columns are in the order of the file
 			}
-			for (String value : cell(row, columns, valueColumn(type, number)).split(VALUE_SEPARATOR)) {
-				if (!value.isBlank()) {
-					entries.add(create.apply(label.isEmpty() ? DEFAULT_LABEL : label, value.strip()));
-				}
-			}
+			String label = readLabel(cell(row, column.label()));
+			splitValues(cell(row, column.value())).stream()
+					.filter(value -> !value.isBlank())
+					.forEach(value -> entries.add(create.apply(label, unescape(value.strip()))));
 		}
 		return entries;
 	}
 
+	/** The star has to go first. A label of ours that starts with one is escaped, so it is kept. */
+	private static String readLabel(String cell) {
+		String label = cell.startsWith(MAIN_ENTRY_MARK) ? cell.substring(MAIN_ENTRY_MARK.length()).strip() : cell;
+		return label.isEmpty() ? DEFAULT_LABEL : unescape(label);
+	}
+
+	/** Splits at the separators, but not inside quotes: "a:::b"@example.com is one valid address. */
+	private static List<String> splitValues(String cell) {
+		List<String> values = new ArrayList<>();
+		boolean quoted = false;
+		int start = 0;
+		int i = 0;
+		while (i < cell.length()) {
+			if (!quoted && cell.startsWith(VALUE_SEPARATOR, i)) {
+				values.add(cell.substring(start, i));
+				i += VALUE_SEPARATOR.length();
+				start = i;
+			} else if (quoted && cell.charAt(i) == '\\') {
+				i += 2; // the next character is escaped, so it can't end the quotes
+			} else {
+				quoted ^= cell.charAt(i) == '"';
+				i++;
+			}
+		}
+		values.add(cell.substring(start));
+		return values;
+	}
+
 	/** Empty when the column is missing, or when the row is shorter than the header. */
-	private static String cell(CSVRecord row, Map<String, Integer> columns, String column) {
-		Integer index = columns.get(key(column));
-		return index == null || index >= row.size() ? "" : unescapeFormula(row.get(index).strip());
+	private static String cell(CSVRecord row, int column) {
+		return column == NO_COLUMN || column >= row.size() ? "" : row.get(column).strip();
 	}
 
 	private static void addEntryHeaders(List<String> header, String type, int count) {
@@ -195,23 +244,26 @@ final class ContactCsv {
 	}
 
 	private static String labelColumn(String type, int number) {
-		return type + " " + number + " - Label";
+		return type + " " + number + LABEL_SUFFIX;
 	}
 
 	private static String valueColumn(String type, int number) {
-		return type + " " + number + " - Value";
+		return type + " " + number + VALUE_SUFFIX;
 	}
 
 	private static String key(String column) {
-		return column.toLowerCase(Locale.ROOT);
+		return column.strip().toLowerCase(Locale.ROOT);
 	}
 
-	/** A spreadsheet runs a cell like "=1+1" as a formula, with a ' in front it stays text. */
-	private static String escapeFormula(String value) {
-		return FORMULA.matcher(value).matches() ? "'" + value : value;
+	/**
+	 * Puts a ' in front of a cell like "=1+1", which a spreadsheet would run as a formula, and of one that
+	 * starts like Google's star. Cells that already have the ' get one more, so unescape gives back the original.
+	 */
+	private static String escape(String value) {
+		return NEEDS_ESCAPE.matcher(value).matches() ? "'" + value : value;
 	}
 
-	private static String unescapeFormula(String value) {
-		return value.startsWith("'") && FORMULA.matcher(value).matches() ? value.substring(1) : value;
+	private static String unescape(String value) {
+		return value.startsWith("'") && NEEDS_ESCAPE.matcher(value).matches() ? value.substring(1) : value;
 	}
 }
