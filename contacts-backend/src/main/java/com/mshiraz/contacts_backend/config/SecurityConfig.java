@@ -28,6 +28,7 @@ import com.mshiraz.contacts_backend.auth.AuthService;
 public class SecurityConfig {
 
 	@Bean
+	@SuppressWarnings("java:S4502") // SonarQube warns about csrf, see below why it is off
 	SecurityFilterChain securityFilterChain(HttpSecurity http, AuthService authService,
 			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
 		// csrf is off because the token travels in a header, there is no cookie to abuse

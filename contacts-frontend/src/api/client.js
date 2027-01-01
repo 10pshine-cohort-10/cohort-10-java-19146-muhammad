@@ -72,22 +72,27 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = 'GET', body } = {}) {
+/** The body is sent as JSON, or as it is when it's a FormData. */
+export async function api(path, { method = 'GET', body, responseType = 'json' } = {}) {
   const token = getToken()
   const headers = {}
   if (token) headers.Authorization = `Bearer ${token}`
-  if (body) headers['Content-Type'] = 'application/json'
+  const isUpload = body instanceof FormData
+  // the browser sets the type of an upload itself
+  if (body && !isUpload) headers['Content-Type'] = 'application/json'
 
   let response
   try {
     response = await fetch(`${API_URL}${path}`, {
       method,
       headers,
-      body: body && JSON.stringify(body),
+      body: isUpload ? body : body && JSON.stringify(body),
     })
   } catch {
     throw new ApiError("Can't reach the server. Check your connection and try again.", 0)
   }
+
+  if (response.ok && responseType === 'blob') return response.blob()
 
   // some responses have no body (204), and a proxy error may not be JSON
   const data = await response.json().catch(() => null)

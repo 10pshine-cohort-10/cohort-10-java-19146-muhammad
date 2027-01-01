@@ -1,5 +1,7 @@
 package com.mshiraz.contacts_backend.contact;
 
+import java.util.Optional;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -8,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.mshiraz.contacts_backend.exception.ResourceNotFoundException;
+import com.mshiraz.contacts_backend.user.User;
 import com.mshiraz.contacts_backend.user.UserRepository;
 
 @Service
@@ -31,23 +34,19 @@ public class ContactService {
 
 	@Transactional(readOnly = true)
 	public ContactResponse get(Long userId, Long contactId) {
-		return ContactResponse.from(findOwned(userId, contactId));
+		return ContactResponse.from(orNotFound(contactRepository.findByIdAndUserId(contactId, userId)));
 	}
 
 	@Transactional
 	public ContactResponse create(Long userId, ContactRequest request) {
-		Contact contact = new Contact(userRepository.getReferenceById(userId),
-				request.firstName().strip(), request.lastName().strip(), cleanTitle(request.title()));
-		addEmailsAndPhones(contact, request);
-
-		Contact saved = contactRepository.save(contact);
+		Contact saved = contactRepository.save(newContact(userRepository.getReferenceById(userId), request));
 		log.info("User id={} created contact id={}", userId, saved.getId());
 		return ContactResponse.from(saved);
 	}
 
 	@Transactional
 	public ContactResponse update(Long userId, Long contactId, ContactRequest request) {
-		Contact contact = findOwned(userId, contactId);
+		Contact contact = orNotFound(contactRepository.findWithLockByIdAndUserId(contactId, userId));
 		contact.updateDetails(request.firstName().strip(), request.lastName().strip(), cleanTitle(request.title()));
 
 		// simplest thing that works: drop the old emails/phones and add what came in. no diffing, too lazy for that
@@ -60,14 +59,21 @@ public class ContactService {
 
 	@Transactional
 	public void delete(Long userId, Long contactId) {
-		contactRepository.delete(findOwned(userId, contactId));
+		contactRepository.delete(orNotFound(contactRepository.findWithLockByIdAndUserId(contactId, userId)));
 		log.info("User id={} deleted contact id={}", userId, contactId);
 	}
 
+	/** Not saved yet. The CSV import uses it too, so both clean up the values the same way. */
+	static Contact newContact(User user, ContactRequest request) {
+		Contact contact = new Contact(user,
+				request.firstName().strip(), request.lastName().strip(), cleanTitle(request.title()));
+		addEmailsAndPhones(contact, request);
+		return contact;
+	}
+
 	/** Someone else's contact gives the same 404 as a missing one, so ids can't be probed. */
-	private Contact findOwned(Long userId, Long contactId) {
-		return contactRepository.findByIdAndUserId(contactId, userId)
-				.orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
+	private static Contact orNotFound(Optional<Contact> contact) {
+		return contact.orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
 	}
 
 	private static void addEmailsAndPhones(Contact contact, ContactRequest request) {

@@ -1,5 +1,6 @@
 package com.mshiraz.contacts_backend.auth;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -116,6 +117,26 @@ class AuthFlowTest {
 
 		mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + token))
 				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void logoutEndsOnlyThisLogin() throws Exception {
+		// both tokens are from the same second, they must still be different logins
+		String phone = authService.login(new LoginRequest("ada@example.com", null, "password123")).token();
+		String laptop = authService.login(new LoginRequest("ada@example.com", null, "password123")).token();
+		jdbcTemplate.update("INSERT INTO revoked_tokens (id, expires_at) VALUES ('old', ?)",
+				OffsetDateTime.now().minusMinutes(1));
+
+		mockMvc.perform(post("/api/auth/logout").header("Authorization", "Bearer " + phone))
+				.andExpect(status().isNoContent());
+
+		mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + phone))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + laptop))
+				.andExpect(status().isOk());
+		// the expired one is cleaned up
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM revoked_tokens", Integer.class)).isEqualTo(1);
+		mockMvc.perform(post("/api/auth/logout")).andExpect(status().isUnauthorized());
 	}
 
 	@Test

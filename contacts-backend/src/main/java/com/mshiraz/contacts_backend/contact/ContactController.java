@@ -1,7 +1,11 @@
 package com.mshiraz.contacts_backend.contact;
 
+import java.io.IOException;
+
 import org.springframework.data.web.PagedModel;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -25,9 +30,11 @@ import jakarta.validation.constraints.Size;
 public class ContactController {
 
 	private final ContactService contactService;
+	private final ContactCsvService contactCsvService;
 
-	public ContactController(ContactService contactService) {
+	public ContactController(ContactService contactService, ContactCsvService contactCsvService) {
 		this.contactService = contactService;
+		this.contactCsvService = contactCsvService;
 	}
 
 	/** Pages start at 0. PagedModel keeps the JSON stable, plain Page is not meant to be serialized. */
@@ -48,6 +55,19 @@ public class ContactController {
 	@GetMapping("/{id}")
 	public ContactResponse get(@AuthenticationPrincipal Long userId, @PathVariable Long id) {
 		return contactService.get(userId, id);
+	}
+
+	@GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
+	public ResponseEntity<byte[]> exportCsv(@AuthenticationPrincipal Long userId) {
+		return ResponseEntity.ok()
+				.header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"contacts.csv\"")
+				.body(contactCsvService.exportAll(userId));
+	}
+
+	@PostMapping("/import")
+	public ImportResult importCsv(@AuthenticationPrincipal Long userId, @RequestParam MultipartFile file)
+			throws IOException {
+		return contactCsvService.importAll(userId, file.getBytes());
 	}
 
 	@PostMapping

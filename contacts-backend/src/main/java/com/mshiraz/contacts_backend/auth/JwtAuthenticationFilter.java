@@ -17,10 +17,12 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 
 /**
- * Reads the Bearer token and, if it is valid, puts the user id in the security context as the principal.
+ * Reads the Bearer token and, if it is valid, puts the user id in the security context as the principal
+ * and the content of the token as the credentials.
  * A bad token is not rejected here: the request just stays anonymous and protected endpoints answer 401.
  */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -46,10 +48,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
 	private void authenticate(String token, HttpServletRequest request) {
 		try {
-			Long userId = authService.authenticate(token);
+			Claims claims = authService.authenticate(token);
+			Long userId = Long.valueOf(claims.getSubject());
 			// no roles in this app, so the authorities list is just empty
 			SecurityContext context = SecurityContextHolder.createEmptyContext();
-			context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(userId, null, List.of()));
+			context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(userId, claims, List.of()));
 			SecurityContextHolder.setContext(context);
 		} catch (JwtException | BadCredentialsException | IllegalArgumentException ex) {
 			// only the type, the message can contain parts of the token

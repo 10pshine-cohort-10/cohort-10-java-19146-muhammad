@@ -39,6 +39,9 @@ class AuthServiceTest {
 	@Mock
 	private JwtService jwtService;
 
+	@Mock
+	private RevokedTokenRepository revokedTokenRepository;
+
 	@InjectMocks
 	private AuthService authService;
 
@@ -93,9 +96,9 @@ class AuthServiceTest {
 	@Test
 	void otherDatabaseErrorsAreNotReportedAsDuplicates() {
 		when(userRepository.saveAndFlush(any(User.class))).thenThrow(violation(ConstraintKind.NOT_NULL));
+		RegisterRequest request = new RegisterRequest("Sam", "Lee", "sam@example.com", null, "secret123");
 
-		assertThatThrownBy(() -> authService.register(
-				new RegisterRequest("Sam", "Lee", "sam@example.com", null, "secret123")))
+		assertThatThrownBy(() -> authService.register(request))
 				.isInstanceOf(DataIntegrityViolationException.class);
 	}
 
@@ -122,8 +125,9 @@ class AuthServiceTest {
 		User user = new User("Sam", "Lee", null, "+923001234567", "hashed");
 		when(userRepository.findByPhone("+923001234567")).thenReturn(Optional.of(user));
 		when(passwordEncoder.matches("wrong", "hashed")).thenReturn(false);
+		LoginRequest request = new LoginRequest(null, "+923001234567", "wrong");
 
-		assertThatThrownBy(() -> authService.login(new LoginRequest(null, "+923001234567", "wrong")))
+		assertThatThrownBy(() -> authService.login(request))
 				.isInstanceOf(BadCredentialsException.class);
 		verify(jwtService, never()).createToken(any(), anyInt());
 	}

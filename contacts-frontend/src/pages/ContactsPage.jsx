@@ -5,12 +5,14 @@ import ContactDetailsModal from '../contacts/ContactDetailsModal'
 import ContactFormModal from '../contacts/ContactFormModal'
 import ContactList from '../contacts/ContactList'
 import DeleteContactModal from '../contacts/DeleteContactModal'
+import ExportButton from '../contacts/ExportButton'
+import ImportContactsModal from '../contacts/ImportContactsModal'
 import { useContacts } from '../contacts/useContacts'
 
 export default function ContactsPage() {
   const [searchText, setSearchText] = useState('')
   const { data, error, loading, search, setPage, reload } = useContacts(searchText)
-  // { type: 'create' | 'view' | 'edit' | 'delete', contact }, only one can be open
+  // { type: 'create' | 'view' | 'edit' | 'delete' | 'import', contact }, only one can be open
   const [modal, setModal] = useState(null)
   const [notice, setNotice] = useState('')
   const headingRef = useRef(null)
@@ -61,22 +63,30 @@ export default function ContactsPage() {
         <Button onClick={() => open('create')()}>Add contact</Button>
       </div>
 
-      <div className="mt-6 border-b-2 border-ink pb-4">
-        <label htmlFor="contact-search" className="mb-1 block text-sm font-semibold">
-          Search by name
-        </label>
-        <input
-          id="contact-search"
-          type="search"
-          maxLength={101}
-          autoComplete="off"
-          value={searchText}
-          onChange={(event) => {
-            setNotice('')
-            setSearchText(event.target.value)
-          }}
-          className="h-11 w-full max-w-md rounded-sm border border-field-rule bg-paper px-3 hover:border-ink"
-        />
+      <div className="mt-6 flex flex-wrap items-end justify-between gap-4 border-b-2 border-ink pb-4">
+        <div className="w-full max-w-md">
+          <label htmlFor="contact-search" className="mb-1 block text-sm font-semibold">
+            Search by name
+          </label>
+          <input
+            id="contact-search"
+            type="search"
+            maxLength={101}
+            autoComplete="off"
+            value={searchText}
+            onChange={(event) => {
+              setNotice('')
+              setSearchText(event.target.value)
+            }}
+            className="h-11 w-full rounded-sm border border-field-rule bg-paper px-3 hover:border-ink"
+          />
+        </div>
+        <div className="flex gap-2">
+          <Button variant="quiet" onClick={() => open('import')()}>
+            Import
+          </Button>
+          <ExportButton onMessage={setNotice} />
+        </div>
       </div>
 
       <p role="status" className={notice ? 'border-b border-rule bg-paper-deep px-3 py-2 wrap-anywhere' : ''}>
@@ -111,7 +121,7 @@ export default function ContactsPage() {
             </div>
           )}
           {total === 0 && !search && !loading && (
-            <p className="py-6 text-ink-soft">You haven't saved anyone yet. Use "Add contact" to start.</p>
+            <p className="py-6 text-ink-soft">You haven't saved anyone yet. Use "Add contact" to start, or import a CSV file.</p>
           )}
         </div>
       )}
@@ -149,6 +159,7 @@ export default function ContactsPage() {
         <ContactDetailsModal contact={modal.contact} onEdit={open('edit')} onClose={close} />
       )}
       {modal?.type === 'create' && <ContactFormModal onSaved={handleSaved} onClose={close} />}
+      {modal?.type === 'import' && <ImportContactsModal onImported={reload} onClose={close} />}
       {modal?.type === 'edit' && (
         <ContactFormModal contact={modal.contact} onSaved={handleSaved} onClose={close} />
       )}
