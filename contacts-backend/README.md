@@ -23,6 +23,7 @@ Everything except register and login needs the header `Authorization: Bearer <to
 |---|---|---|
 | POST | `/api/auth/register` | Create an account with an email or a phone number |
 | POST | `/api/auth/login` | Log in |
+| POST | `/api/auth/logout` | Log out, the token stops working |
 | GET | `/api/users/me` | Your profile |
 | PUT | `/api/users/me/password` | Change the password, logs out all other devices |
 | GET | `/api/contacts?search=&page=&size=` | List and search contacts |

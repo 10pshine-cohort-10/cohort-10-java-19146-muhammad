@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 
 import javax.crypto.SecretKey;
 
@@ -32,6 +33,7 @@ public class JwtService {
 	public String createToken(Long userId, int tokenVersion) {
 		Instant now = Instant.now();
 		return Jwts.builder()
+				.id(UUID.randomUUID().toString())
 				.subject(String.valueOf(userId))
 				.claim(VERSION_CLAIM, tokenVersion)
 				.issuedAt(Date.from(now))

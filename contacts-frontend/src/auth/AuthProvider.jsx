@@ -14,6 +14,8 @@ export default function AuthProvider({ children }) {
 
   const logout = () => {
     attempt.current++
+    // not waiting for the answer: this browser forgets the token either way, even when the server is down
+    api('/api/auth/logout', { method: 'POST' }).catch(() => {})
     clearToken()
     setUser(null)
   }

@@ -28,12 +28,14 @@ public class AuthService {
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtService jwtService;
+	private final RevokedTokenRepository revokedTokenRepository;
 
 	public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-			JwtService jwtService) {
+			JwtService jwtService, RevokedTokenRepository revokedTokenRepository) {
 		this.userRepository = userRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.jwtService = jwtService;
+		this.revokedTokenRepository = revokedTokenRepository;
 	}
 
 	@Transactional
@@ -76,13 +78,14 @@ public class AuthService {
 	}
 
 	/**
-	 * Returns the id of the user the token belongs to.
+	 * Checks the token and returns what is inside it. The subject is the user id.
 	 *
 	 * @throws io.jsonwebtoken.JwtException if the token is not valid
-	 * @throws BadCredentialsException if the account is gone or newer than the token, or its password was changed
+	 * @throws BadCredentialsException if the account is gone or newer than the token, its password was changed,
+	 *         or the token was logged out
 	 */
 	@Transactional(readOnly = true)
-	public Long authenticate(String token) {
+	public Claims authenticate(String token) {
 		Claims claims = jwtService.parse(token);
 		Long userId = Long.valueOf(claims.getSubject());
 
@@ -93,7 +96,20 @@ public class AuthService {
 				issuedAt.plusSeconds(1))) {
 			throw new BadCredentialsException("Token does not match an account");
 		}
-		return userId;
+		// tokens from before logout existed have no id and can't be logged out, so they don't count anymore
+		if (claims.getId() == null || revokedTokenRepository.existsById(claims.getId())) {
+			throw new BadCredentialsException("Token was logged out");
+		}
+		return claims;
+	}
+
+	/** Only ends the login this token belongs to, other devices stay logged in. */
+	@Transactional
+	public void logout(Claims claims) {
+		revokedTokenRepository.revoke(claims.getId(), claims.getExpiration().toInstant());
+		// expired tokens are rejected anyway, no need to remember them
+		revokedTokenRepository.deleteExpired(Instant.now());
+		log.info("User id={} logged out", claims.getSubject());
 	}
 
 	/** Two people can pass the exists checks at the same moment, then the unique constraint stops the second one. */

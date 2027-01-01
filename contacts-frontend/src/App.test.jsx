@@ -160,10 +160,12 @@ it('shows all details of a contact', async () => {
 })
 
 it('registers with a phone number after logging out', async () => {
+  routes['POST /api/auth/logout'] = () => new Response(null, { status: 204 })
   routes['POST /api/auth/register'] = () => json(409, { message: 'An account with this phone number already exists' })
   await user.click(screen.getByRole('link', { name: 'Your profile, Sana Khalid' }))
   await user.click(screen.getByRole('button', { name: 'Log out' }))
   expect(localStorage.getItem('contacts.token')).toBeNull()
+  expect(callsTo('POST /api/auth/logout')[0][1].headers.Authorization).toBe('Bearer first')
 
   await user.click(screen.getByRole('link', { name: 'Create one' }))
   await user.type(screen.getByLabelText('First name'), 'New')

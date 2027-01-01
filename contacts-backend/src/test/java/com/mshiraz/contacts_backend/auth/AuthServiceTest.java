@@ -39,6 +39,9 @@ class AuthServiceTest {
 	@Mock
 	private JwtService jwtService;
 
+	@Mock
+	private RevokedTokenRepository revokedTokenRepository;
+
 	@InjectMocks
 	private AuthService authService;
 
